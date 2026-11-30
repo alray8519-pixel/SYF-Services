@@ -123,6 +123,19 @@
             background: #ffffff;
             box-shadow: 0 4px 15px rgba(0,0,0,0.08);
         }
+
+        @keyframes watermarkFloat {
+            0%, 100% { top: 14%; right: 10%; }
+            25% { top: 22%; right: 45%; }
+            50% { top: 65%; right: 35%; }
+            75% { top: 55%; right: 12%; }
+        }
+
+        .video-watermark-badge {
+            animation: watermarkFloat 14s ease-in-out infinite;
+            pointer-events: none;
+            user-select: none;
+        }
     </style>
 </head>
 <body class="light-theme flex flex-col justify-between selection:bg-sky-500 selection:text-white">
@@ -232,9 +245,13 @@
             <h1 class="text-3xl sm:text-5xl font-black mb-4 leading-tight text-slate-900 dark:text-white">
                 مرحباً بك في منصة <span class="text-sky-600 dark:text-sky-400">SYF</span>
             </h1>
-            <p class="text-base sm:text-lg text-slate-700 dark:text-slate-300 max-w-2xl mx-auto font-medium">
-                اختر من الأدوات والخدمات المتكاملة أدناه أو استخدم اقتراح المهام العشوائية.
+            <p class="text-base sm:text-lg text-slate-700 dark:text-slate-300 max-w-2xl mx-auto font-medium mb-6">
+                اختر من الأدوات والخدمات المتكاملة أدناه أو تصفح قسم كورساتنا أو استخدم اقتراح المهام العشوائية.
             </p>
+            <button type="button" onclick="openCoursesModal()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-black text-sm sm:text-base shadow-xl shadow-orange-500/30 hover:scale-105 active:scale-95 transition-all cursor-pointer inline-flex items-center gap-2">
+                <span>🎓</span>
+                <span>كورساتنا</span>
+            </button>
         </section>
 
         <!-- ==================== ميزة "ماذا أفعل الآن" ==================== -->
@@ -259,6 +276,23 @@
 
         <!-- ==================== الخدمات ==================== -->
         <section class="flex flex-col gap-5 mb-14">
+
+            <div onclick="openCoursesModal()" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group border-2 border-amber-400/60 dark:border-amber-500/40">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform">
+                        🎓
+                    </div>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                            كورساتنا
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
+                            كورسات فيديو وملفات ونصوص مع مشاهدة محمية وعلامة مائية باسمك
+                        </p>
+                    </div>
+                </div>
+                <span class="text-2xl shrink-0">📚</span>
+            </div>
 
             <div onclick="openServiceModal('qr')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
@@ -510,6 +544,44 @@
     <!-- ==================== النوافذ المنبثقة (MODALS) ==================== -->
     <!-- ========================================================================= -->
 
+    <!-- ==================== نافذة ميزة "كورساتنا" ==================== -->
+    <div id="coursesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-4xl rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] flex flex-col">
+            <button onclick="closeModal('coursesModal')" class="absolute top-5 left-5 w-10 h-10 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
+
+            <div class="mb-5 pl-12 border-b border-sky-200/60 dark:border-slate-700 pb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <span>🎓</span>
+                        <span>كورساتنا</span>
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+                        اشترِ الكورسات بالكوينز — الفيديوهات للمشاهدة فقط وعليها علامة مائية باسمك، والملفات قابلة للتنزيل.
+                    </p>
+                </div>
+            </div>
+
+            <!-- عارض الكورس المفتوح بعد الشراء -->
+            <div id="courseViewerBox" class="hidden mb-6 p-5 rounded-3xl bg-white/95 dark:bg-slate-900/95 border-2 border-sky-500/50 shadow-xl space-y-4">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700 pb-3">
+                    <div>
+                        <span class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">محتوى الكورس المفتوح</span>
+                        <h4 id="viewerCourseTitle" class="text-lg sm:text-xl font-black text-slate-900 dark:text-white"></h4>
+                    </div>
+                    <button type="button" onclick="closeCourseViewer()" class="px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold cursor-pointer">
+                        إغلاق المشغل
+                    </button>
+                </div>
+                <div id="viewerCourseContent"></div>
+            </div>
+
+            <!-- قائمة الكورسات المتاحة -->
+            <div id="coursesListContainer" class="overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 pr-1">
+                <p class="col-span-full text-center text-xs text-slate-400 py-8">جاري تحميل الكورسات...</p>
+            </div>
+        </div>
+    </div>
+
     <div id="coinsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 animate-pop-in relative text-center">
             <button onclick="closeModal('coinsModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -668,7 +740,7 @@
                 <h4 class="font-extrabold text-sm text-slate-900 dark:text-white mb-2">🛡️ سياسة الخصوصية لمنصة SYF</h4>
                 <div class="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
                     <p>1. تتم معالجة الصور والملفات محلياً في متصفحك بسرعة وأمان.</p>
-                    <p>2. تُحفظ الحسابات والكوينز والرسائل والتقييمات عبر Firebase Realtime Database وتتم مزامنتها بين أجهزتك.</p>
+                    <p>2. تُحفظ الحسابات والكوينز والرسائل والتقييمات والكورسات عبر Firebase Realtime Database وتتم مزامنتها بين أجهزتك.</p>
                     <p>3. يمكن إضافة +20 كوين في كل زيارة لقناة يوتيوب.</p>
                 </div>
             </div>
@@ -1029,6 +1101,9 @@
                 <button type="button" onclick="switchDevTab('users')" id="devTabUsersBtn" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 text-white shadow transition-all cursor-pointer">
                     👥 المستخدمون والكوينز والحظر (<span id="devUsersCount">0</span>)
                 </button>
+                <button type="button" onclick="switchDevTab('courses')" id="devTabCoursesBtn" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer">
+                    🎓 كورساتنا (<span id="devCoursesCount">0</span>)
+                </button>
                 <button type="button" onclick="switchDevTab('feedbacks')" id="devTabFeedbacksBtn" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer">
                     💬 التعليقات السرية (<span id="devFeedbacksCount">0</span>)
                 </button>
@@ -1055,6 +1130,55 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- ==================== تبويب "كورساتنا" للأدمن ==================== -->
+                <div id="devCoursesTab" class="hidden space-y-5">
+                    <form id="adminAddCourseForm" class="p-5 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-amber-300/60 dark:border-slate-700 space-y-4">
+                        <h4 class="font-black text-base text-slate-900 dark:text-white">➕ إضافة كورس جديد إلى "كورساتنا"</h4>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold mb-1">عنوان الكورس *</label>
+                                <input type="text" id="courseTitleInput" required placeholder="مثال: أساسيات البرمجة" class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold mb-1">السعر (كوين) *</label>
+                                <input type="number" id="coursePriceInput" required min="0" value="20" class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold mb-1">نوع المحتوى *</label>
+                                <select id="courseTypeSelect" onchange="toggleCourseTypeFields()" class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold">
+                                    <option value="video">🎬 فيديو (مشاهدة فقط + علامة مائية)</option>
+                                    <option value="file">📎 ملف (قابل للتنزيل)</option>
+                                    <option value="text">📝 نص</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="courseMediaFieldGroup" class="space-y-2">
+                            <label id="courseMediaUrlLabel" class="block text-xs font-bold mb-1">رابط الفيديو المباشر (MP4 / WebM)</label>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="text" id="courseMediaUrlInput" placeholder="https://..." dir="ltr" class="flex-grow px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm">
+                                <label class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer flex items-center justify-center shrink-0">
+                                    <span>رفع من الجهاز</span>
+                                    <input type="file" id="courseMediaFileInput" class="hidden">
+                                </label>
+                            </div>
+                            <p id="courseUploadStatusText" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+                        </div>
+
+                        <div id="courseTextFieldGroup" class="hidden">
+                            <label class="block text-xs font-bold mb-1">محتوى النص / وصف الكورس *</label>
+                            <textarea id="courseTextContentInput" rows="4" placeholder="اكتب محتوى الكورس النصي هنا..." class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-semibold"></textarea>
+                        </div>
+
+                        <button type="submit" id="saveCourseBtn" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-sm shadow-lg cursor-pointer">
+                            نشر الكورس الآن
+                        </button>
+                    </form>
+
+                    <div id="devCoursesList" class="space-y-2.5"></div>
                 </div>
 
                 <div id="devFeedbacksTab" class="hidden space-y-3"></div>
@@ -1134,6 +1258,7 @@
             get, 
             update, 
             push, 
+            remove,
             onValue 
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
         import { 
@@ -1174,6 +1299,7 @@
         let allSupportChatsData = {};
         let visitedYt = false;
         let activeCenterMessageKey = '';
+        let allCoursesList = [];
 
         window.showToast = function(message, type = 'info') {
             const container = document.getElementById('toastContainer');
@@ -1200,6 +1326,303 @@
             document.getElementById('homePageMain').classList.remove('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
+
+        // ==================== نظام "كورساتنا" ====================
+        function getActiveViewerName() {
+            if (currentUser) {
+                return currentUserData?.fullName || currentUser.displayName || currentUser.email.split('@')[0];
+            }
+            return 'زائر منصة SYF';
+        }
+
+        function getPurchasedCourseIds() {
+            if (currentUser && currentUserData?.purchasedCourses) {
+                return currentUserData.purchasedCourses;
+            }
+            try {
+                return JSON.parse(localStorage.getItem('syf_guest_purchased_courses')) || {};
+            } catch {
+                return {};
+            }
+        }
+
+        async function markCoursePurchased(courseId) {
+            if (currentUser) {
+                const updated = { ...(currentUserData?.purchasedCourses || {}), [courseId]: true };
+                currentUserData = { ...(currentUserData || {}), purchasedCourses: updated };
+                localStorage.setItem(`syf_user_cache_${currentUser.uid}`, JSON.stringify(currentUserData));
+                await update(ref(db, `users/${currentUser.uid}/purchasedCourses`), { [courseId]: true });
+            } else {
+                const guestMap = getPurchasedCourseIds();
+                guestMap[courseId] = true;
+                localStorage.setItem('syf_guest_purchased_courses', JSON.stringify(guestMap));
+            }
+        }
+
+        window.openCoursesModal = function() {
+            renderCoinCounter();
+            renderCoursesGrid();
+            openModal('coursesModal');
+        };
+
+        window.closeCourseViewer = function() {
+            document.getElementById('courseViewerBox').classList.add('hidden');
+            document.getElementById('viewerCourseContent').innerHTML = '';
+        };
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, (m) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        window.openCourseContent = function(courseId) {
+            const course = allCoursesList.find(c => c.id === courseId);
+            if (!course) return;
+            const purchasedMap = getPurchasedCourseIds();
+            const isAdmin = currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase());
+            if (!purchasedMap[courseId] && !isAdmin && (course.price || 0) > 0) {
+                showToast('يرجى شراء الكورس أولاً لفتح محتواه.', 'warning');
+                return;
+            }
+
+            const viewerBox = document.getElementById('courseViewerBox');
+            const titleEl = document.getElementById('viewerCourseTitle');
+            const contentEl = document.getElementById('viewerCourseContent');
+            const watermarkName = escapeHtml(getActiveViewerName());
+
+            titleEl.textContent = course.title;
+
+            if (course.type === 'video') {
+                contentEl.innerHTML = `
+                    <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-700" oncontextmenu="return false;">
+                        <video
+                            src="${escapeHtml(course.mediaUrl)}"
+                            controls
+                            controlsList="nodownload noplaybackrate"
+                            disablePictureInPicture
+                            class="w-full max-h-[420px] mx-auto block"
+                        ></video>
+                        <div class="video-watermark-badge absolute px-3.5 py-1.5 rounded-xl bg-slate-950/55 text-white/80 text-xs sm:text-sm font-black border border-white/20 backdrop-blur-[1px]">
+                            🔒 ${watermarkName} — SYF
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-2">
+                        ⚠️ مشاهدة فقط — تنزيل الفيديو معطّل والعلامة المائية باسم (${watermarkName}) مفعّلة.
+                    </p>
+                `;
+            } else if (course.type === 'file') {
+                contentEl.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="font-extrabold text-sm text-slate-900 dark:text-white">📎 ملف الكورس جاهز للتنزيل</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(course.title)}</p>
+                        </div>
+                        <a href="${escapeHtml(course.mediaUrl)}" target="_blank" rel="noopener noreferrer" download class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow">
+                            ⬇️ تنزيل الملف
+                        </a>
+                    </div>
+                `;
+            } else {
+                contentEl.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-amber-50/80 dark:bg-slate-800/90 border border-amber-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white whitespace-pre-line leading-relaxed">
+                        ${escapeHtml(course.textContent)}
+                    </div>
+                `;
+            }
+
+            viewerBox.classList.remove('hidden');
+            viewerBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        window.buyCourseItem = async function(courseId) {
+            const course = allCoursesList.find(c => c.id === courseId);
+            if (!course) return;
+            const price = Math.max(0, parseInt(course.price, 10) || 0);
+
+            if (price > 0) {
+                const paid = await spendCoins(price);
+                if (!paid) return;
+            }
+
+            await markCoursePurchased(courseId);
+            renderCoursesGrid();
+            openCourseContent(courseId);
+            showToast(`🎉 تم فتح كورس "${course.title}" بنجاح!`, 'success');
+        };
+
+        function renderCoursesGrid() {
+            const container = document.getElementById('coursesListContainer');
+            if (!container) return;
+
+            if (!allCoursesList.length) {
+                container.innerHTML = '<p class="col-span-full text-center text-xs text-slate-400 py-8">لا توجد كورسات مضافة حالياً.</p>';
+                return;
+            }
+
+            const purchasedMap = getPurchasedCourseIds();
+            const isAdmin = currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase());
+            const typeBadges = {
+                video: '🎬 فيديو (بدون تنزيل)',
+                file: '📎 ملف (قابل للتنزيل)',
+                text: '📝 نص'
+            };
+
+            container.innerHTML = allCoursesList.map(c => {
+                const price = Math.max(0, parseInt(c.price, 10) || 0);
+                const owned = Boolean(purchasedMap[c.id]) || isAdmin || price === 0;
+                return `
+                    <div class="p-5 rounded-3xl bg-white/85 dark:bg-slate-800/85 border border-sky-200/70 dark:border-slate-700 flex flex-col justify-between gap-4 shadow-sm">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="px-3 py-1 rounded-full text-[11px] font-extrabold bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
+                                    ${typeBadges[c.type] || 'كورس'}
+                                </span>
+                                <span class="px-3 py-1 rounded-full text-xs font-black bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
+                                    ${price === 0 ? 'مجاني' : `🪙 ${price} كوين`}
+                                </span>
+                            </div>
+                            <h4 class="text-lg font-black text-slate-900 dark:text-white">${escapeHtml(c.title)}</h4>
+                            ${c.type === 'text' ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2">${escapeHtml(c.textContent)}</p>` : ''}
+                        </div>
+
+                        ${owned
+                            ? `<button type="button" onclick="openCourseContent('${c.id}')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer">
+                                ▶️ فتح الكورس الآن
+                            </button>`
+                            : `<button type="button" onclick="buyCourseItem('${c.id}')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer">
+                                🛒 شراء الكورس (${price} كوين)
+                            </button>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.toggleCourseTypeFields = function() {
+            const type = document.getElementById('courseTypeSelect').value;
+            const mediaGroup = document.getElementById('courseMediaFieldGroup');
+            const textGroup = document.getElementById('courseTextFieldGroup');
+            const urlLabel = document.getElementById('courseMediaUrlLabel');
+            const urlInput = document.getElementById('courseMediaUrlInput');
+
+            if (type === 'text') {
+                mediaGroup.classList.add('hidden');
+                textGroup.classList.remove('hidden');
+                urlInput.removeAttribute('required');
+            } else {
+                mediaGroup.classList.remove('hidden');
+                textGroup.classList.add('hidden');
+                urlLabel.textContent = type === 'video'
+                    ? 'رابط الفيديو المباشر (MP4 / WebM) أو ارفع فيديو من جهازك'
+                    : 'رابط الملف المباشر أو ارفع ملفاً من جهازك';
+            }
+        };
+
+        document.getElementById('courseMediaFileInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const statusEl = document.getElementById('courseUploadStatusText');
+            statusEl.textContent = 'جاري رفع الملف إلى السحابة... ⏳';
+            try {
+                const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+                const fileRef = storageRef(storage, `courses_media/${safeName}`);
+                const snap = await uploadBytes(fileRef, file);
+                const url = await getDownloadURL(snap.ref);
+                document.getElementById('courseMediaUrlInput').value = url;
+                statusEl.textContent = `✅ تم رفع: ${file.name}`;
+                showToast('تم رفع ملف الكورس بنجاح!', 'success');
+            } catch {
+                statusEl.textContent = '❌ تعذر رفع الملف حالياً، يمكنك إدخال رابط مباشر.';
+                showToast('تعذر رفع الملف إلى Storage.', 'error');
+            }
+        });
+
+        document.getElementById('adminAddCourseForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('courseTitleInput').value.trim();
+            const price = Math.max(0, parseInt(document.getElementById('coursePriceInput').value, 10) || 0);
+            const type = document.getElementById('courseTypeSelect').value;
+            const mediaUrl = document.getElementById('courseMediaUrlInput').value.trim();
+            const textContent = document.getElementById('courseTextContentInput').value.trim();
+
+            if (!title) return;
+            if ((type === 'video' || type === 'file') && !mediaUrl) {
+                showToast('يرجى إدخال رابط أو رفع ملف الكورس.', 'warning');
+                return;
+            }
+            if (type === 'text' && !textContent) {
+                showToast('يرجى كتابة نص الكورس.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('saveCourseBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري النشر...';
+
+            try {
+                const newRef = push(ref(db, 'courses'));
+                await set(newRef, {
+                    id: newRef.key,
+                    title,
+                    price,
+                    type,
+                    mediaUrl: type === 'text' ? '' : mediaUrl,
+                    textContent: type === 'text' ? textContent : '',
+                    createdAt: Date.now()
+                });
+                document.getElementById('courseTitleInput').value = '';
+                document.getElementById('courseMediaUrlInput').value = '';
+                document.getElementById('courseTextContentInput').value = '';
+                document.getElementById('courseUploadStatusText').textContent = '';
+                showToast('تم إضافة الكورس إلى "كورساتنا" بنجاح!', 'success');
+            } catch {
+                showToast('تعذر نشر الكورس.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'نشر الكورس الآن';
+            }
+        });
+
+        window.deleteCourseItem = async function(courseId) {
+            try {
+                await remove(ref(db, `courses/${courseId}`));
+                showToast('تم حذف الكورس.', 'info');
+            } catch {
+                showToast('تعذر حذف الكورس.', 'error');
+            }
+        };
+
+        onValue(ref(db, 'courses'), (snap) => {
+            const val = snap.val();
+            allCoursesList = val ? Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
+
+            const countEl = document.getElementById('devCoursesCount');
+            if (countEl) countEl.textContent = allCoursesList.length;
+
+            const devListEl = document.getElementById('devCoursesList');
+            if (devListEl) {
+                if (!allCoursesList.length) {
+                    devListEl.innerHTML = '<p class="text-center text-xs text-slate-400 py-4">لم يتم إضافة كورسات بعد.</p>';
+                } else {
+                    devListEl.innerHTML = allCoursesList.map(c => `
+                        <div class="p-3.5 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                            <div>
+                                <p class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHtml(c.title)}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">النوع: ${escapeHtml(c.type)} | السعر: ${c.price || 0} كوين</p>
+                            </div>
+                            <button type="button" onclick="deleteCourseItem('${c.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">
+                                حذف
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            if (!document.getElementById('coursesModal').classList.contains('hidden')) {
+                renderCoursesGrid();
+            }
+        });
 
         // ==================== الحظر ورسائل منتصف الشاشة ====================
         function applyBlockState(isBlocked, reason = '') {
@@ -1453,6 +1876,9 @@
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
+            if (modalId === 'coursesModal') {
+                closeCourseViewer();
+            }
         };
 
         document.querySelectorAll('.fixed.inset-0').forEach(overlay => {
@@ -1461,6 +1887,7 @@
                 if (e.target === overlay) {
                     overlay.classList.add('hidden');
                     overlay.classList.remove('flex');
+                    if (overlay.id === 'coursesModal') closeCourseViewer();
                 }
             });
         });
@@ -1624,7 +2051,8 @@
                         createdAt: new Date().toISOString(),
                         coins: 100,
                         blocked: false,
-                        blockReason: ''
+                        blockReason: '',
+                        purchasedCourses: {}
                     };
 
                     localStorage.setItem(`syf_user_cache_${userCred.user.uid}`, JSON.stringify(initialProfile));
@@ -1707,6 +2135,9 @@
                         };
                         localStorage.setItem(`syf_user_cache_${user.uid}`, JSON.stringify(currentUserData));
                         applyUserUI(user, currentUserData);
+                        if (!document.getElementById('coursesModal').classList.contains('hidden')) {
+                            renderCoursesGrid();
+                        }
                         if (!isAdmin) {
                             applyBlockState(Boolean(currentUserData.blocked), currentUserData.blockReason || '');
                         }
@@ -1717,7 +2148,8 @@
                             email: emailLower,
                             coins: 100,
                             blocked: false,
-                            blockReason: ''
+                            blockReason: '',
+                            purchasedCourses: {}
                         };
                         currentUserData = fallbackProfile;
                         localStorage.setItem(`syf_user_cache_${user.uid}`, JSON.stringify(fallbackProfile));
@@ -2570,7 +3002,7 @@
         };
 
         window.switchDevTab = function(tabName) {
-            ['users', 'feedbacks', 'ratings'].forEach(t => {
+            ['users', 'courses', 'feedbacks', 'ratings'].forEach(t => {
                 const el = document.getElementById(`dev${t.charAt(0).toUpperCase() + t.slice(1)}Tab`);
                 const btn = document.getElementById(`devTab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
                 if (t === tabName) {
