@@ -1259,13 +1259,14 @@
             update, 
             push, 
             remove,
-            onValue 
+            onValue,
+            runTransaction
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
         import { 
             getStorage, 
             ref as storageRef, 
-            uploadBytes, 
-            getDownloadURL 
+            uploadBytesResumable,
+            getDownloadURL
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
         const firebaseConfig = {
@@ -1348,10 +1349,11 @@
 
         async function markCoursePurchased(courseId) {
             if (currentUser) {
+                // لا نعلن امتلاك الكورس محلياً إلا بعد تأكيد الحفظ في Firebase.
+                await update(ref(db, `users/${currentUser.uid}/purchasedCourses`), { [courseId]: true });
                 const updated = { ...(currentUserData?.purchasedCourses || {}), [courseId]: true };
                 currentUserData = { ...(currentUserData || {}), purchasedCourses: updated };
                 localStorage.setItem(`syf_user_cache_${currentUser.uid}`, JSON.stringify(currentUserData));
-                await update(ref(db, `users/${currentUser.uid}/purchasedCourses`), { [courseId]: true });
             } else {
                 const guestMap = getPurchasedCourseIds();
                 guestMap[courseId] = true;
@@ -1608,22 +1610,76 @@
             }
         };
 
+        let activeCourseUploadTask = null;
+
         document.getElementById('courseMediaFileInput').addEventListener('change', async (e) => {
-            const file = e.target.files[0];
+            const file = e.target.files?.[0];
             if (!file) return;
+
             const statusEl = document.getElementById('courseUploadStatusText');
-            statusEl.textContent = 'جاري رفع الملف إلى السحابة... ⏳';
+            const urlInput = document.getElementById('courseMediaUrlInput');
+            const selectedType = document.getElementById('courseTypeSelect').value;
+
+            // تحقق من نوع الملف وفق نوع الكورس المحدد.
+            if (selectedType === 'video' && !file.type.startsWith('video/')) {
+                statusEl.textContent = '❌ اختر ملف فيديو بصيغة مدعومة مثل MP4 أو WebM.';
+                e.target.value = '';
+                return;
+            }
+            if (selectedType === 'file' && file.type.startsWith('video/')) {
+                statusEl.textContent = '❌ هذا النوع مخصص للملفات؛ غيّر نوع الكورس إلى فيديو.';
+                e.target.value = '';
+                return;
+            }
+
+            // لا نستبدل الرابط الحالي إلا بعد اكتمال الرفع بنجاح.
+            statusEl.textContent = `جاري تجهيز رفع ${file.name}...`;
+            urlInput.value = '';
+
             try {
                 const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
                 const fileRef = storageRef(storage, `courses_media/${safeName}`);
-                const snap = await uploadBytes(fileRef, file);
-                const url = await getDownloadURL(snap.ref);
-                document.getElementById('courseMediaUrlInput').value = url;
-                statusEl.textContent = `✅ تم رفع: ${file.name}`;
-                showToast('تم رفع ملف الكورس بنجاح!', 'success');
-            } catch {
-                statusEl.textContent = '❌ تعذر رفع الملف حالياً، يمكنك إدخال رابط مباشر.';
-                showToast('تعذر رفع الملف إلى Storage.', 'error');
+                const uploadTask = uploadBytesResumable(fileRef, file, {
+                    contentType: file.type || 'application/octet-stream'
+                });
+                activeCourseUploadTask = uploadTask;
+
+                await new Promise((resolve, reject) => {
+                    uploadTask.on('state_changed',
+                        snapshot => {
+                            const percent = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+                            const mbDone = (snapshot.bytesTransferred / (1024 * 1024)).toFixed(1);
+                            const mbTotal = (snapshot.totalBytes / (1024 * 1024)).toFixed(1);
+                            statusEl.textContent = `جاري رفع الفيديو: ${percent}% (${mbDone} / ${mbTotal} MB)`;
+                        },
+                        error => reject(error),
+                        () => resolve(uploadTask.snapshot)
+                    );
+                });
+
+                const url = await getDownloadURL(uploadTask.snapshot.ref);
+                urlInput.value = url;
+                statusEl.textContent = `✅ اكتمل الرفع: ${file.name}`;
+                showToast('تم رفع الملف بنجاح، ويمكنك الآن نشر الكورس.', 'success');
+            } catch (error) {
+                console.error('Course media upload error:', error);
+                const code = error?.code || 'unknown';
+                let friendly = 'تعذر رفع الملف. ';
+                if (code.includes('unauthorized') || code.includes('permission-denied')) {
+                    friendly += 'تحقق من صلاحيات Firebase Storage Rules.';
+                } else if (code.includes('canceled')) {
+                    friendly += 'تم إلغاء الرفع.';
+                } else if (code.includes('quota')) {
+                    friendly += 'قد تكون مساحة التخزين أو الحصة المتاحة قد انتهت.';
+                } else if (code.includes('retry-limit')) {
+                    friendly += 'الاتصال غير مستقر؛ تحقق من الإنترنت ثم حاول مجدداً.';
+                } else {
+                    friendly += `رمز الخطأ: ${code}.`;
+                }
+                statusEl.textContent = `❌ ${friendly}`;
+                showToast(friendly, 'error');
+            } finally {
+                activeCourseUploadTask = null;
             }
         });
 
@@ -2004,42 +2060,74 @@
         }
 
         async function spendCoins(amount = SERVICE_COST) {
-            const current = getCurrentCoins();
-            if (current < amount) {
-                showToast(`رصيدك غير كافٍ (${current} كوين)! اضغط على "احصل على كوينز" لإضافة 20 كوين.`, 'warning');
-                return false;
+            const cost = Math.max(0, Math.floor(Number(amount) || 0));
+            if (!cost) return true;
+
+            if (!currentUser) {
+                const current = getGuestCoins();
+                if (current < cost) {
+                    showToast(`رصيدك غير كافٍ (${current} كوين)! اضغط على "احصل على كوينز" لإضافة 20 كوين.`, 'warning');
+                    return false;
+                }
+                localStorage.setItem('syf_guest_coins', String(current - cost));
+                renderCoinCounter();
+                return true;
             }
 
-            const nextVal = current - amount;
-            if (!currentUser) {
-                localStorage.setItem('syf_guest_coins', String(nextVal));
-                renderCoinCounter();
-                return true;
-            } else {
-                const cacheKey = `syf_user_cache_${currentUser.uid}`;
-                const merged = { ...(currentUserData || {}), coins: nextVal };
-                currentUserData = merged;
-                localStorage.setItem(cacheKey, JSON.stringify(merged));
-                renderCoinCounter();
-                await update(ref(db, `users/${currentUser.uid}`), { coins: nextVal });
-                return true;
+            // استخدم معاملة ذرية حتى لا يستبدل تحديث Firebase رصيداً قديماً
+            // أو يحدث خصم محلي لا يتم حفظه على الخادم.
+            const coinsRef = ref(db, `users/${currentUser.uid}/coins`);
+            const result = await runTransaction(coinsRef, currentValue => {
+                const current = typeof currentValue === 'number'
+                    ? currentValue
+                    : (typeof currentUserData?.coins === 'number' ? currentUserData.coins : 100);
+                if (current < cost) return;
+                return current - cost;
+            });
+
+            if (!result.committed) {
+                const latest = result.snapshot?.val();
+                if (typeof latest === 'number') {
+                    currentUserData = { ...(currentUserData || {}), coins: latest };
+                    localStorage.setItem(`syf_user_cache_${currentUser.uid}`, JSON.stringify(currentUserData));
+                    renderCoinCounter();
+                    showToast(`رصيدك غير كافٍ (${latest} كوين)!`, 'warning');
+                    return false;
+                }
+                throw new Error('تعذر تأكيد خصم الكوينز من قاعدة البيانات.');
             }
+
+            const newBalance = Number(result.snapshot.val());
+            currentUserData = { ...(currentUserData || {}), coins: newBalance };
+            localStorage.setItem(`syf_user_cache_${currentUser.uid}`, JSON.stringify(currentUserData));
+            renderCoinCounter();
+            return true;
         }
 
         async function addCoins(bonusAmount = 20) {
-            const current = getCurrentCoins();
-            const nextVal = current + bonusAmount;
+            const amount = Math.max(0, Math.floor(Number(bonusAmount) || 0));
+            if (!amount) return;
+
             if (!currentUser) {
+                const nextVal = getGuestCoins() + amount;
                 localStorage.setItem('syf_guest_coins', String(nextVal));
                 renderCoinCounter();
-            } else {
-                const cacheKey = `syf_user_cache_${currentUser.uid}`;
-                const merged = { ...(currentUserData || {}), coins: nextVal };
-                currentUserData = merged;
-                localStorage.setItem(cacheKey, JSON.stringify(merged));
-                renderCoinCounter();
-                await update(ref(db, `users/${currentUser.uid}`), { coins: nextVal });
+                return;
             }
+
+            const coinsRef = ref(db, `users/${currentUser.uid}/coins`);
+            const result = await runTransaction(coinsRef, currentValue => {
+                const current = typeof currentValue === 'number'
+                    ? currentValue
+                    : (typeof currentUserData?.coins === 'number' ? currentUserData.coins : 100);
+                return current + amount;
+            });
+            if (!result.committed) throw new Error('تعذر إعادة الكوينز إلى الحساب.');
+
+            const newBalance = Number(result.snapshot.val());
+            currentUserData = { ...(currentUserData || {}), coins: newBalance };
+            localStorage.setItem(`syf_user_cache_${currentUser.uid}`, JSON.stringify(currentUserData));
+            renderCoinCounter();
         }
 
         document.getElementById('getCoinsBtn').addEventListener('click', () => {
