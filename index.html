@@ -310,6 +310,17 @@
                 </div>
                 <span class="text-2xl shrink-0">📱</span>
             </div>
+            <div onclick="openSYFEduModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSYFEduModal();}" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group border-2 border-violet-400/50 dark:border-violet-500/40 cursor-pointer">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform">2</div>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">SYF التعليمي</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-medium">تعلم HTML خطوة بخطوة مع أمثلة ومنطقة لتجربة الأكواد مباشرة</p>
+                    </div>
+                </div>
+                <span class="text-2xl shrink-0">💻</span>
+            </div>
+
 
             <div onclick="openServiceModal('resize')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
@@ -1166,6 +1177,9 @@
                                 </label>
                             </div>
                             <p id="courseUploadStatusText" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+                            <div id="courseUploadProgressTrack" class="hidden w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-label="تقدم رفع ملف الكورس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                <div id="courseUploadProgressBar" class="h-full w-0 rounded-full bg-sky-500 transition-all duration-200" style="width:0%"></div>
+                            </div>
                         </div>
 
                         <div id="courseTextFieldGroup" class="hidden">
@@ -1618,16 +1632,23 @@
 
             const statusEl = document.getElementById('courseUploadStatusText');
             const urlInput = document.getElementById('courseMediaUrlInput');
+            const progressTrack = document.getElementById('courseUploadProgressTrack');
+            const progressBar = document.getElementById('courseUploadProgressBar');
+            progressTrack.classList.remove('hidden');
+            progressBar.style.width = '0%';
+            progressTrack.setAttribute('aria-valuenow', '0');
             const selectedType = document.getElementById('courseTypeSelect').value;
 
             // تحقق من نوع الملف وفق نوع الكورس المحدد.
             if (selectedType === 'video' && !file.type.startsWith('video/')) {
                 statusEl.textContent = '❌ اختر ملف فيديو بصيغة مدعومة مثل MP4 أو WebM.';
+                progressTrack.classList.add('hidden');
                 e.target.value = '';
                 return;
             }
             if (selectedType === 'file' && file.type.startsWith('video/')) {
                 statusEl.textContent = '❌ هذا النوع مخصص للملفات؛ غيّر نوع الكورس إلى فيديو.';
+                progressTrack.classList.add('hidden');
                 e.target.value = '';
                 return;
             }
@@ -1650,6 +1671,8 @@
                             const percent = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
                             const mbDone = (snapshot.bytesTransferred / (1024 * 1024)).toFixed(1);
                             const mbTotal = (snapshot.totalBytes / (1024 * 1024)).toFixed(1);
+                            progressBar.style.width = `${percent}%`;
+                            progressTrack.setAttribute('aria-valuenow', String(percent));
                             statusEl.textContent = `جاري رفع الفيديو: ${percent}% (${mbDone} / ${mbTotal} MB)`;
                         },
                         error => reject(error),
@@ -1659,6 +1682,8 @@
 
                 const url = await getDownloadURL(uploadTask.snapshot.ref);
                 urlInput.value = url;
+                progressBar.style.width = '100%';
+                progressTrack.setAttribute('aria-valuenow', '100');
                 statusEl.textContent = `✅ اكتمل الرفع: ${file.name}`;
                 showToast('تم رفع الملف بنجاح، ويمكنك الآن نشر الكورس.', 'success');
             } catch (error) {
@@ -1677,6 +1702,8 @@
                     friendly += `رمز الخطأ: ${code}.`;
                 }
                 statusEl.textContent = `❌ ${friendly}`;
+                progressBar.style.width = '0%';
+                progressTrack.setAttribute('aria-valuenow', '0');
                 showToast(friendly, 'error');
             } finally {
                 activeCourseUploadTask = null;
@@ -3383,5 +3410,38 @@
 
         renderCoinCounter();
     </script>
+
+    <!-- SYF Educational feature -->
+    <div id="syfEduModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-5">
+        <div class="glass-card w-full max-w-6xl h-[94vh] rounded-3xl overflow-hidden flex flex-col relative">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                <div class="font-black text-slate-900 dark:text-white">💻 SYF التعليمي</div>
+                <button type="button" onclick="closeSYFEduModal()" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm">إغلاق ✕</button>
+            </div>
+            <iframe id="syfEduFrame" title="SYF التعليمي" class="w-full flex-1 bg-white border-0" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+        </div>
+    </div>
+
+    <script>
+        const SYF_EDU_HTML = "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n<meta charset=\"UTF-8\">\n<title>SYF التعليمي<\/title>\n<style>\nbody {\n    font-family: Tahoma, Arial, sans-serif;\n    background: linear-gradient(135deg,#1d2671,#c33764);\n    color: white;\n    margin: 0;\n    padding: 0;\n    line-height: 1.6;\n}\n\nheader {\n    text-align: center;\n    padding: 30px 20px;\n    background: rgba(0,0,0,0.5);\n}\n\nheader h1 {\n    font-size: 36px;\n    margin: 0;\n}\n\nnav {\n    display: flex;\n    justify-content: center;\n    flex-wrap: wrap;\n    background-color: rgba(0,0,0,0.3);\n    padding: 10px 0;\n}\n\nnav a {\n    color: #00ffd5;\n    text-decoration: none;\n    margin: 5px 15px;\n    font-size: 16px;\n    font-weight: bold;\n    transition: color 0.3s;\n}\n\nnav a:hover {\n    color: #ffd700;\n}\n\nsection {\n    max-width: 900px;\n    margin: 30px auto;\n    background: rgba(0,0,0,0.3);\n    padding: 25px;\n    border-radius: 15px;\n}\n\nh2 {\n    color: #00ffd5;\n    margin-bottom: 15px;\n}\n\nimg {\n    max-width: 100%;\n    border-radius: 10px;\n    margin: 10px 0;\n}\n\ncode, pre {\n    background: rgba(255,255,255,0.1);\n    padding: 8px 12px;\n    border-radius: 8px;\n    display: block;\n    margin: 10px 0;\n    font-family: monospace;\n    white-space: pre-wrap;\n    word-wrap: break-word;\n}\n\n.step {\n    margin-bottom: 30px;\n}\n\nul {\n    margin: 10px 0 10px 20px;\n}\n\n.footer {\n    text-align: center;\n    padding: 20px;\n    background: rgba(0,0,0,0.5);\n    margin-top: 30px;\n    font-size: 14px;\n}\n\n.button {\n    background: #00ffd5;\n    color: black;\n    border: none;\n    padding: 8px 15px;\n    border-radius: 8px;\n    cursor: pointer;\n    margin-top: 5px;\n}\n\n.button:hover {\n    background: #ffd700;\n}\n\ntextarea {\n    width: 100%;\n    height: 180px;\n    background: rgba(255,255,255,0.1);\n    color: white;\n    border-radius: 8px;\n    border: none;\n    padding: 10px;\n    font-family: monospace;\n    resize: vertical;\n}\n\n.output-box {\n    background: rgba(0,0,0,0.2);\n    padding: 15px;\n    border-radius: 8px;\n    margin-top: 10px;\n    min-height: 100px;\n}\n<\/style>\n<\/head>\n<body>\n\n<header>\n    <h1>SYF التعليمي<\/h1>\n<\/header>\n\n<nav>\n    <a href=\"#intro\">المقدمة<\/a>\n    <a href=\"#basics\">الأساسيات<\/a>\n    <a href=\"#text\">النصوص<\/a>\n    <a href=\"#images\">الصور<\/a>\n    <a href=\"#links\">الروابط<\/a>\n    <a href=\"#lists\">القوائم<\/a>\n    <a href=\"#tables\">الجداول<\/a>\n    <a href=\"#forms\">النماذج<\/a>\n    <a href=\"#sandbox\">منطقة التجربة<\/a>\n<\/nav>\n\n<section id=\"intro\">\n    <h2>المقدمة<\/h2>\n    <div class=\"step\">\n        <p>HTML هي لغة ترميز تُستخدم لبناء صفحات الإنترنت. سنتعلم هنا HTML بشكل عملي ومتدرج، مع منطقة تجريبية مباشرة لتطبيق الأكواد.<\/p>\n        <img src=\"https://upload.wikimedia.org/wikipedia/commons/6/61/HTML5_logo_and_wordmark.svg\" alt=\"HTML Logo\">\n    <\/div>\n<\/section>\n\n<section id=\"basics\">\n    <h2>الأساسيات<\/h2>\n    <div class=\"step\">\n        <p>كل صفحة HTML تحتوي على الهيكل التالي:<\/p>\n        <code>\n&lt;!DOCTYPE html&gt;<br>\n&lt;html&gt;<br>\n&nbsp;&nbsp;&lt;head&gt;&lt;title&gt;عنوان الصفحة&lt;/title&gt;&lt;/head&gt;<br>\n&nbsp;&nbsp;&lt;body&gt;المحتوى هنا&lt;/body&gt;<br>\n&lt;/html&gt;\n        <\/code>\n    <\/div>\n<\/section>\n\n<section id=\"text\">\n    <h2>النصوص والعناوين<\/h2>\n    <div class=\"step\">\n        <p>عناوين HTML من h1 إلى h6 والفقرات:<\/p>\n        <code>\n&lt;h1&gt;عنوان رئيسي&lt;/h1&gt;<br>\n&lt;h2&gt;عنوان فرعي&lt;/h2&gt;<br>\n&lt;p&gt;فقرة نصية هنا.&lt;/p&gt;\n        <\/code>\n    <\/div>\n<\/section>\n\n<section id=\"images\">\n    <h2>الصور<\/h2>\n    <div class=\"step\">\n        <p>إضافة صورة:<\/p>\n        <code>\n&lt;img src=\"image.jpg\" alt=\"شرح الصورة\"&gt;\n        <\/code>\n        <img src=\"https://www.w3schools.com/html/pic_mountain.jpg\" alt=\"صورة مثال\">\n    <\/div>\n<\/section>\n\n<section id=\"links\">\n    <h2>الروابط<\/h2>\n    <div class=\"step\">\n        <p>لإضافة رابط:<\/p>\n        <code>\n&lt;a href=\"https://www.example.com\"&gt;اضغط هنا&lt;/a&gt;\n        <\/code>\n        <p>مثال: <a href=\"https://www.w3schools.com\" target=\"_blank\">اذهب إلى W3Schools<\/a><\/p>\n    <\/div>\n<\/section>\n\n<section id=\"lists\">\n    <h2>القوائم<\/h2>\n    <div class=\"step\">\n        <p>قوائم مرتبة وغير مرتبة:<\/p>\n        <code>\n&lt;ul&gt;&lt;li&gt;عنصر&lt;/li&gt;&lt;/ul&gt;<br>\n&lt;ol&gt;&lt;li&gt;عنصر&lt;/li&gt;&lt;/ol&gt;\n        <\/code>\n    <\/div>\n<\/section>\n\n<section id=\"tables\">\n    <h2>الجداول<\/h2>\n    <div class=\"step\">\n        <p>مثال على جدول:<\/p>\n        <code>\n&lt;table border=\"1\"&gt;<br>\n&nbsp;&nbsp;&lt;tr&gt;&lt;th&gt;اسم&lt;/th&gt;&lt;th&gt;عمر&lt;/th&gt;&lt;/tr&gt;<br>\n&nbsp;&nbsp;&lt;tr&gt;&lt;td&gt;أحمد&lt;/td&gt;&lt;td&gt;25&lt;/td&gt;&lt;/tr&gt;<br>\n&lt;/table&gt;\n        <\/code>\n    <\/div>\n<\/section>\n\n<section id=\"forms\">\n    <h2>النماذج Forms<\/h2>\n    <div class=\"step\">\n        <p>نموذج بسيط:<\/p>\n        <code>\n&lt;form&gt;<br>\n&nbsp;&nbsp;&lt;label&gt;الاسم:&lt;/label&gt;&lt;input type=\"text\"&gt;<br>\n&nbsp;&nbsp;&lt;input type=\"submit\" value=\"إرسال\"&gt;<br>\n&lt;/form&gt;\n        <\/code>\n    <\/div>\n<\/section>\n\n<section id=\"sandbox\">\n    <h2>منطقة التجربة – جرّب أكوادك هنا<\/h2>\n    <p>اكتب أكواد HTML في المربع أدناه واضغط على زر <strong>تشغيل الكود<\/strong> لرؤية النتيجة مباشرة.<\/p>\n    <textarea id=\"htmlInput\" placeholder=\"اكتب كود HTML هنا...\">\n<p>مرحباً! اكتب كود HTML لتجربة.<\/p>\n    <\/textarea>\n    <button class=\"button\" onclick=\"runHTML()\">تشغيل الكود<\/button>\n    <div class=\"output-box\" id=\"outputBox\"><\/div>\n<\/section>\n\n<script>\nfunction runHTML(){\n    let code = document.getElementById('htmlInput').value;\n    document.getElementById('outputBox').innerHTML = code;\n}\n<\/script>\n\n<div class=\"footer\">\n    <p>تم تصميم التطبيق بواسطة يوسف | SYF التعليمي<\/p>\n<\/div>\n\n<\/body>\n<\/html>\n\n";
+        function openSYFEduModal() {
+            const modal = document.getElementById('syfEduModal');
+            const frame = document.getElementById('syfEduFrame');
+            if (!frame.dataset.loaded) {
+                frame.srcdoc = SYF_EDU_HTML;
+                frame.dataset.loaded = 'true';
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+        function closeSYFEduModal() {
+            const modal = document.getElementById('syfEduModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+        }
+    </script>
+
 </body>
 </html>
