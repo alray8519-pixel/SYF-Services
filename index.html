@@ -5,18 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منصة SYF | أدوات ذكية متكاملة</title>
     
-    <!-- استيراد خط Cairo من Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     
-    <!-- استيراد Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- استيراد مكتبة QRCode.js لتوليد رموز الاستجابة السريعة محلياً بجودة عالية -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <!-- إعدادات Tailwind المخصصة -->
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -56,7 +51,6 @@
             overflow-x: hidden;
         }
 
-        /* خلفيات قابلة للتخصيص في الوضع الفاتح والداكن */
         body.light-theme {
             background: var(--syf-custom-bg, linear-gradient(135deg, #bae6fd 0%, #e0f2fe 50%, #7dd3fc 100%));
             color: #0f172a;
@@ -133,6 +127,42 @@
 </head>
 <body class="light-theme flex flex-col justify-between selection:bg-sky-500 selection:text-white">
 
+    <!-- ==================== شاشة الحظر في منتصف الشاشة ==================== -->
+    <div id="userBlockedScreen" class="fixed inset-0 z-[200] hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-5">
+        <div class="w-full max-w-md rounded-[2.2rem] bg-white dark:bg-slate-900 border-2 border-rose-500/70 p-8 text-center shadow-2xl animate-pop-in">
+            <div class="w-20 h-20 rounded-3xl bg-rose-600/15 border border-rose-500/40 text-rose-500 flex items-center justify-center text-4xl mx-auto mb-4">
+                🚫
+            </div>
+            <div class="text-4xl sm:text-5xl font-black text-rose-600 dark:text-rose-400 mb-3">
+                بلوك
+            </div>
+            <p class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200 mb-2">
+                تم حظر حسابك من استخدام منصة SYF بواسطة الإدارة.
+            </p>
+            <p id="blockedReasonText" class="text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-3 mb-5 hidden"></p>
+            <button type="button" id="blockedLogoutBtn" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-sm cursor-pointer transition-all">
+                تسجيل الخروج
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== نافذة رسالة المطور في منتصف الشاشة ==================== -->
+    <div id="centerAdminMessageModal" class="fixed inset-0 z-[180] hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-5">
+        <div class="w-full max-w-md rounded-[2.2rem] bg-white dark:bg-slate-900 border-2 border-sky-500/60 p-7 text-center shadow-2xl animate-pop-in relative">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-600 to-indigo-600 text-white text-3xl flex items-center justify-center mx-auto mb-3 shadow-lg">
+                📢
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-black bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 mb-2">
+                رسالة من إدارة منصة SYF
+            </span>
+            <p id="centerAdminMessageBody" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-relaxed my-3 break-words"></p>
+            <p id="centerAdminMessageTime" class="text-[11px] text-slate-400 mb-5"></p>
+            <button type="button" onclick="dismissCenterAdminMessage()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-extrabold text-sm shadow-lg cursor-pointer transition-all">
+                حسناً
+            </button>
+        </div>
+    </div>
+
     <!-- ==================== نظام الإشعارات المنبثقة (Toast) ==================== -->
     <div id="toastContainer" class="fixed top-24 left-1/2 -translate-x-1/2 z-[110] flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
 
@@ -140,8 +170,7 @@
     <header class="sticky top-0 z-40 glass-card rounded-b-3xl mx-2 sm:mx-6 mt-1 px-4 sm:px-7 py-3">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
             
-            <!-- اليمين: شعار المنصة SYF -->
-            <a href="#" class="flex items-center gap-3 group focus:outline-none">
+            <a href="#" onclick="showHomePage(); return false;" class="flex items-center gap-3 group focus:outline-none">
                 <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-600 to-cyan-400 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-sky-500/30 group-hover:rotate-6 transition-transform">
                     SYF
                 </div>
@@ -155,41 +184,34 @@
                 </div>
             </a>
 
-            <!-- اليسار: عداد الكوينز + زر احصل على كوينز + أدوات التحكم -->
             <div class="flex flex-wrap items-center gap-2">
 
-                <!-- عداد الكوينز العلوي -->
-                <div id="coinCounterBadge" class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-100/95 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-sm" title="رصيد الكوينز الحالي">
+                <div id="coinCounterBadge" class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-100/95 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-sm">
                     <span>🪙</span>
                     <span id="coinBalanceText">100</span>
                     <span class="text-[11px] font-bold">كوين</span>
                 </div>
 
-                <!-- زر احصل على كوينز -->
                 <button id="getCoinsBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-md shadow-emerald-500/25 hover:scale-105 active:scale-95 transition-all cursor-pointer">
                     <span>🎁</span>
                     <span>احصل على كوينز</span>
                 </button>
 
-                <!-- زر تبديل المظهر -->
                 <button id="themeToggleBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-sky-200 dark:border-slate-700 shadow-sm hover:scale-105 active:scale-95 transition-all cursor-pointer">
                     <span id="themeIcon">🌙</span>
                     <span id="themeLabel" class="hidden md:inline">الوضع الغامق</span>
                 </button>
 
-                <!-- زر الإعدادات -->
                 <button id="settingsBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-sky-200 dark:border-slate-700 shadow-sm hover:scale-105 active:scale-95 transition-all cursor-pointer">
                     <span>⚙️</span>
                     <span class="hidden sm:inline">الإعدادات</span>
                 </button>
 
-                <!-- زر تسجيل الدخول / حساب المستخدم -->
                 <button id="authNavBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl font-bold text-xs sm:text-sm bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white shadow-md shadow-sky-500/25 hover:scale-105 active:scale-95 transition-all cursor-pointer">
                     <span>👤</span>
                     <span id="authNavText">تسجيل الدخول</span>
                 </button>
 
-                <!-- زر لوحة المطور (يظهر للمطور فقط) -->
                 <button id="devPanelBtn" type="button" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-lg shadow-amber-500/30 hover:scale-105 active:scale-95 transition-all cursor-pointer">
                     <span>🛡️</span>
                     <span>لوحة المطور</span>
@@ -199,30 +221,48 @@
         </div>
     </header>
 
-    <!-- ==================== المحتوى الرئيسي (Main Content) ==================== -->
-    <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-10">
+    <!-- ==================== الصفحة الرئيسية (Home Page) ==================== -->
+    <main id="homePageMain" class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-10">
         
-        <!-- العنوان الترحيبي -->
-        <section class="text-center mb-10 animate-fade-up">
+        <section class="text-center mb-8 animate-fade-up">
             <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-card text-xs sm:text-sm font-bold text-sky-700 dark:text-sky-300 mb-4">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                <span>8 أدوات ذكية متكاملة — 5 كوين لكل استخدام</span>
+                <span>منصة SYF — أدوات سريعة ومتكاملة</span>
             </div>
             <h1 class="text-3xl sm:text-5xl font-black mb-4 leading-tight text-slate-900 dark:text-white">
                 مرحباً بك في منصة <span class="text-sky-600 dark:text-sky-400">SYF</span>
             </h1>
             <p class="text-base sm:text-lg text-slate-700 dark:text-slate-300 max-w-2xl mx-auto font-medium">
-                اختر الخدمة التي تحتاجها من الأقواس الذكية أدناه لإنجاز مهامك الرقمية بضغطة زر واحدة وبأعلى دقة.
+                اختر من الأدوات والخدمات المتكاملة أدناه أو استخدم اقتراح المهام العشوائية.
             </p>
         </section>
 
-        <!-- ==================== الخدمات (8 أقواس دائرية متتالية رأسياً) ==================== -->
+        <!-- ==================== ميزة "ماذا أفعل الآن" ==================== -->
+        <section class="glass-card rounded-[2.2rem] p-6 sm:p-8 text-center max-w-2xl mx-auto mb-10 animate-fade-up">
+            <div class="flex items-center justify-center gap-2 mb-2">
+                <span class="text-2xl">🎲</span>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">ماذا أفعل الآن؟</h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-5">
+                محتار ومش عارف تبدأ بإيه؟ اضغط على الزر لاختيار مهمة عشوائية لك الآن!
+            </p>
+
+            <button type="button" id="pickRandomTaskBtn" class="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-purple-500/30 hover:scale-105 active:scale-95 transition-all cursor-pointer mb-5">
+                ✨ اختر لي مهمة عشوائية الآن
+            </button>
+
+            <div id="randomTaskResultBox" class="hidden p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-slate-800 dark:to-slate-900 border border-sky-200 dark:border-slate-700">
+                <span class="block text-[11px] font-black text-sky-600 dark:text-sky-400 mb-1">مهمتك المقترحة الآن:</span>
+                <p id="randomTaskText" class="text-lg sm:text-2xl font-black text-slate-900 dark:text-white"></p>
+            </div>
+        </section>
+
+        <!-- ==================== الخدمات ==================== -->
         <section class="flex flex-col gap-5 mb-14">
-            
-            <!-- 1. إنشاء QR Code -->
+
             <div onclick="openServiceModal('qr')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
-                    <div class="w-13 h-13 sm:w-15 sm:h-15 w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-sky-500/30 group-hover:scale-110 transition-transform">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-sky-500/30 group-hover:scale-110 transition-transform">
                         1
                     </div>
                     <div>
@@ -237,7 +277,6 @@
                 <span class="text-2xl shrink-0">📱</span>
             </div>
 
-            <!-- 2. تغيير حجم الصور وارتفاعاتها (X , Y) -->
             <div onclick="openServiceModal('resize')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition-transform">
@@ -255,7 +294,6 @@
                 <span class="text-2xl shrink-0">📐</span>
             </div>
 
-            <!-- 3. التعديل على دقة الصورة تلقائياً -->
             <div onclick="openServiceModal('enhance')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform">
@@ -273,7 +311,6 @@
                 <span class="text-2xl shrink-0">✨</span>
             </div>
 
-            <!-- 4. الترجمة الفورية -->
             <div onclick="openServiceModal('translate')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-amber-500 to-rose-500 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-rose-500/30 group-hover:scale-110 transition-transform">
@@ -291,7 +328,6 @@
                 <span class="text-2xl shrink-0">🌐</span>
             </div>
 
-            <!-- 5. ضغط حجم الصور وتقليل المساحة -->
             <div onclick="openServiceModal('compress')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-cyan-500 to-sky-700 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-cyan-500/30 group-hover:scale-110 transition-transform">
@@ -309,7 +345,6 @@
                 <span class="text-2xl shrink-0">🗜️</span>
             </div>
 
-            <!-- 6. مولّد كلمات مرور قوية وآمنة -->
             <div onclick="openServiceModal('password')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform">
@@ -327,7 +362,6 @@
                 <span class="text-2xl shrink-0">🔐</span>
             </div>
 
-            <!-- 7. تحويل الصور إلى PDF -->
             <div onclick="openServiceModal('img2pdf')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-rose-500/30 group-hover:scale-110 transition-transform">
@@ -345,7 +379,6 @@
                 <span class="text-2xl shrink-0">📄</span>
             </div>
 
-            <!-- 8. حاسبة العمر والفرق بين التواريخ -->
             <div onclick="openServiceModal('age')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-lime-500 to-emerald-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-lime-500/30 group-hover:scale-110 transition-transform">
@@ -361,6 +394,57 @@
                     </div>
                 </div>
                 <span class="text-2xl shrink-0">🎂</span>
+            </div>
+
+            <div onclick="openServiceModal('notes')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform">
+                        9
+                    </div>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                            مفكرة الملاحظات والأفكار السريعة
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
+                            اكتب واحفظ ملاحظاتك اليومية وملخصاتك بسرعة في أي وقت
+                        </p>
+                    </div>
+                </div>
+                <span class="text-2xl shrink-0">📝</span>
+            </div>
+
+            <div onclick="openServiceModal('percent')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-teal-500 to-cyan-600 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-teal-500/30 group-hover:scale-110 transition-transform">
+                        10
+                    </div>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+                            حاسبة النسبة المئوية والخصومات
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
+                            احسب النسب المئوية أو قيمة الخصم والسعر النهائي بسهولة
+                        </p>
+                    </div>
+                </div>
+                <span class="text-2xl shrink-0">🧮</span>
+            </div>
+
+            <div onclick="openServiceModal('timer')" class="service-arc glass-card p-5 sm:p-6 flex items-center justify-between gap-4 group">
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <div class="w-14 h-14 shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-indigo-700 text-white font-black text-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 group-hover:scale-110 transition-transform">
+                        11
+                    </div>
+                    <div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                            مؤقت التركيز والمذاكرة (Pomodoro)
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
+                            اضبط مؤقتاً للمذاكرة أو العمل مع بدء وإيقاف وإعادة ضبط فورية
+                        </p>
+                    </div>
+                </div>
+                <span class="text-2xl shrink-0">⏱️</span>
             </div>
 
         </section>
@@ -426,7 +510,6 @@
     <!-- ==================== النوافذ المنبثقة (MODALS) ==================== -->
     <!-- ========================================================================= -->
 
-    <!-- نافذة الحصول على كوينز من قناة يوتيوب -->
     <div id="coinsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 animate-pop-in relative text-center">
             <button onclick="closeModal('coinsModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -436,7 +519,7 @@
             </div>
             <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-2">احصل على 20 كوين في كل زيارة!</h3>
             <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">
-                ادخل إلى القناة الرسمية واشترك فيها لدعمنا، ثم اضغط على زر استلام الكوينز لإضافة <strong>+20 كوين</strong> إلى رصيدك في كل مرة تزور فيها القناة.
+                ادخل إلى القناة الرسمية واشترك فيها لدعمنا، ثم اضغط على زر التأكيد لإضافة <strong>+20 كوين</strong> إلى رصيدك في كل مرة تزور فيها القناة.
             </p>
 
             <a href="https://www.youtube.com/@YYT_1" target="_blank" rel="noopener noreferrer" onclick="markVisitedYtChannel()" class="w-full py-3.5 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold shadow-lg shadow-rose-500/30 flex items-center justify-center gap-2 mb-3 transition-all">
@@ -450,7 +533,6 @@
         </div>
     </div>
 
-    <!-- نافذة الدردشة مع المطور (للمستخدم) -->
     <div id="supportChatModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 animate-pop-in relative flex flex-col max-h-[85vh]">
             <button onclick="closeModal('supportChatModal')" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -476,7 +558,6 @@
         </div>
     </div>
 
-    <!-- نافذة تسجيل الدخول / إنشاء حساب جديد -->
     <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 animate-pop-in relative">
             <button onclick="closeModal('authModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -542,7 +623,6 @@
         </div>
     </div>
 
-    <!-- نافذة الإعدادات + تغيير لون الخلفية + سياسة الخصوصية -->
     <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[90vh] overflow-y-auto">
             <button onclick="closeModal('settingsModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -552,7 +632,6 @@
                 <span>إعدادات الحساب والمظهر</span>
             </h3>
 
-            <!-- ميزة تغيير لون الخلفية -->
             <div class="mb-6 p-4 rounded-2xl bg-white/75 dark:bg-slate-800/75 border border-sky-100 dark:border-slate-700">
                 <h4 class="font-extrabold text-sm text-sky-700 dark:text-sky-300 mb-3">🎨 تغيير لون الخلفية</h4>
                 <div class="grid grid-cols-3 gap-2 mb-3">
@@ -569,7 +648,6 @@
                 </div>
             </div>
 
-            <!-- تعديل الاسم الثلاثي -->
             <div id="editProfileSection" class="mb-6 p-4 rounded-2xl bg-white/75 dark:bg-slate-800/75 border border-sky-100 dark:border-slate-700">
                 <h4 class="font-extrabold text-sm text-sky-700 dark:text-sky-300 mb-3">تعديل البيانات الشخصية</h4>
                 <div id="settingsLoggedOutMsg" class="text-xs text-slate-600 dark:text-slate-400">
@@ -586,39 +664,34 @@
                 </form>
             </div>
 
-            <!-- سياسة الخصوصية -->
             <div class="p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-800/90 border border-sky-200 dark:border-slate-700">
                 <h4 class="font-extrabold text-sm text-slate-900 dark:text-white mb-2">🛡️ سياسة الخصوصية لمنصة SYF</h4>
                 <div class="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
                     <p>1. تتم معالجة الصور والملفات محلياً في متصفحك بسرعة وأمان.</p>
                     <p>2. تُحفظ الحسابات والكوينز والرسائل والتقييمات عبر Firebase Realtime Database وتتم مزامنتها بين أجهزتك.</p>
-                    <p>3. يحصل العضو المسجل على 100 كوين مشتركة لجميع الخدمات ويمكنه إضافة +20 كوين في كل زيارة للقناة.</p>
+                    <p>3. يمكن إضافة +20 كوين في كل زيارة لقناة يوتيوب.</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 1: إنشاء QR Code ==================== -->
+    <!-- ==================== نوافذ الخدمات ==================== -->
     <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('qrModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">1. إنشاء QR Code</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم الكود</label>
                     <input type="text" id="qrCodeName" placeholder="مثال: موقعي_الشخصي" class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white">
                 </div>
-
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الرابط أو النص</label>
                     <input type="text" id="qrCodeUrl" placeholder="https://example.com" dir="ltr" class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white">
                 </div>
-
                 <div class="p-3.5 rounded-2xl border-2 border-dashed border-sky-300 dark:border-slate-600 bg-sky-50/50 dark:bg-slate-800/50 text-center">
                     <label for="qrFileUpload" class="cursor-pointer flex flex-col items-center gap-1">
                         <span class="text-xs font-extrabold text-sky-700 dark:text-sky-300">أو ارفع صورة / ملف PDF لتحويله لرابط تلقائياً</span>
@@ -626,11 +699,9 @@
                     </label>
                     <input type="file" id="qrFileUpload" accept="image/*,application/pdf" class="hidden">
                 </div>
-
                 <button type="button" id="generateQrBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-extrabold shadow-lg cursor-pointer">
                     إنشاء الكود الآن
                 </button>
-
                 <div id="qrResultBox" class="hidden pt-4 border-t border-sky-100 dark:border-slate-700 text-center space-y-4">
                     <div id="qrOutputContainer" class="flex justify-center"></div>
                     <button type="button" id="downloadQrBtn" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md cursor-pointer">
@@ -641,23 +712,18 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 2: تغيير أبعاد الصور (قبل وبعد) ==================== -->
     <div id="resizeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-2xl rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('resizeModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">2. تغيير أبعاد الصورة (X , Y)</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <label class="block p-5 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-slate-600 bg-indigo-50/40 dark:bg-slate-800/50 text-center cursor-pointer hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors">
                     <span class="block text-sm font-extrabold text-indigo-700 dark:text-indigo-300 mb-1">اختر صورة من جهازك</span>
-                    <span class="text-xs text-slate-500 dark:text-slate-400">يدعم PNG, JPG, WEBP</span>
                     <input type="file" id="resizeImageInput" accept="image/*" class="hidden">
                 </label>
-
                 <div id="resizeEditorArea" class="hidden space-y-4">
                     <div class="grid grid-cols-2 gap-3">
                         <div>
@@ -669,15 +735,12 @@
                             <input type="number" id="resizeHeightInput" min="10" max="8000" class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
                         </div>
                     </div>
-
                     <button type="button" id="previewResizeBtn" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold shadow cursor-pointer">
                         معاينة التعديل (قبل وبعد)
                     </button>
-
-                    <!-- مقارنة قبل وبعد -->
                     <div id="resizeBeforeAfterBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                         <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-900 text-center">
-                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-200 mb-2">قبل التعديل</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-300 dark:bg-slate-700 mb-2">قبل التعديل</span>
                             <div class="h-44 flex items-center justify-center overflow-hidden">
                                 <img id="resizeBeforeImg" alt="قبل التعديل" class="max-h-40 rounded-xl object-contain">
                             </div>
@@ -691,7 +754,6 @@
                             <p id="resizeAfterDims" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mt-1"></p>
                         </div>
                     </div>
-
                     <button type="button" id="downloadResizedBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold shadow-lg cursor-pointer">
                         ⬇️ تنزيل الصورة بالأبعاد الجديدة
                     </button>
@@ -700,27 +762,22 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 3: تحسين دقة الصورة (قبل وبعد) ==================== -->
     <div id="enhanceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-2xl rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('enhanceModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">3. تحسين دقة الصورة تلقائياً</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <label class="block p-5 rounded-2xl border-2 border-dashed border-emerald-300 dark:border-slate-600 bg-emerald-50/40 dark:bg-slate-800/50 text-center cursor-pointer hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors">
                     <span class="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300 mb-1">ارفع الصورة المراد تحسينها</span>
-                    <span class="text-xs text-slate-500 dark:text-slate-400">ستظهر لك مقارنة قبل وبعد التعديل</span>
                     <input type="file" id="enhanceImageInput" accept="image/*" class="hidden">
                 </label>
-
                 <div id="enhanceEditorArea" class="hidden space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-900 text-center">
-                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-200 mb-2">قبل التعديل</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-300 dark:bg-slate-700 mb-2">قبل التعديل</span>
                             <div class="h-48 flex items-center justify-center overflow-hidden">
                                 <img id="enhanceBeforeImg" alt="قبل التحسين" class="max-h-44 rounded-xl object-contain">
                             </div>
@@ -732,11 +789,9 @@
                             </div>
                         </div>
                     </div>
-
                     <button type="button" id="applyEnhanceBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold shadow-lg cursor-pointer">
                         ✨ تحسين الإضاءة والتباين والحدة الآن
                     </button>
-
                     <button type="button" id="downloadEnhancedBtn" class="hidden w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold shadow-md cursor-pointer">
                         ⬇️ تنزيل الصورة المحسنة
                     </button>
@@ -745,16 +800,13 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 4: الترجمة الفورية ==================== -->
     <div id="translateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('translateModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">4. الترجمة الفورية</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اتجاه الترجمة</label>
@@ -763,16 +815,13 @@
                         <option value="ar|en">من العربية إلى الإنجليزية (AR ➔ EN)</option>
                     </select>
                 </div>
-
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">النص المراد ترجمته</label>
                     <textarea id="translateSourceText" rows="3" placeholder="اكتب النص هنا..." class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"></textarea>
                 </div>
-
                 <button type="button" id="executeTranslateBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-extrabold shadow-lg cursor-pointer">
                     ترجم الآن
                 </button>
-
                 <div>
                     <div class="flex justify-between items-center mb-1">
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-300">الترجمة</label>
@@ -784,27 +833,22 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 5: ضغط حجم الصور (قبل وبعد) ==================== -->
     <div id="compressModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-2xl rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('compressModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">5. ضغط حجم الصور</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <label class="block p-5 rounded-2xl border-2 border-dashed border-cyan-300 dark:border-slate-600 bg-cyan-50/40 dark:bg-slate-800/50 text-center cursor-pointer">
                     <span class="block text-sm font-extrabold text-cyan-700 dark:text-cyan-300 mb-1">اختر صورة لضغط حجمها</span>
                     <input type="file" id="compressImageInput" accept="image/*" class="hidden">
                 </label>
-
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">مستوى الجودة: <span id="compressQualityLabel">65%</span></label>
                     <input type="range" id="compressQualityRange" min="20" max="90" value="65" class="w-full accent-cyan-600 cursor-pointer">
                 </div>
-
                 <div id="compressPreviewArea" class="hidden space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-900 text-center">
@@ -822,7 +866,6 @@
                             <p id="compressAfterSize" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 mt-1"></p>
                         </div>
                     </div>
-
                     <button type="button" id="applyCompressBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-sky-700 hover:from-cyan-500 hover:to-sky-600 text-white font-extrabold shadow-lg cursor-pointer">
                         ضغط وتنزيل الصورة الآن
                     </button>
@@ -831,32 +874,26 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 6: مولّد كلمات مرور قوية ==================== -->
     <div id="passwordModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative">
             <button onclick="closeModal('passwordModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">6. مولّد كلمات مرور قوية</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">طول كلمة المرور: <span id="passLengthVal">16</span> حرف</label>
                     <input type="range" id="passLengthRange" min="8" max="32" value="16" class="w-full accent-violet-600 cursor-pointer">
                 </div>
-
                 <div class="flex flex-wrap gap-4 text-xs font-bold text-slate-700 dark:text-slate-300">
                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="passUpper" checked class="accent-violet-600"> أحرف كبيرة (A-Z)</label>
                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="passNumbers" checked class="accent-violet-600"> أرقام (0-9)</label>
                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="passSymbols" checked class="accent-violet-600"> رموز (!@#$)</label>
                 </div>
-
                 <button type="button" id="generatePassBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-extrabold shadow-lg cursor-pointer">
                     توليد كلمة مرور قوية
                 </button>
-
                 <div class="flex gap-2">
                     <input type="text" id="generatedPassOutput" readonly dir="ltr" placeholder="كلمة المرور ستظهر هنا..." class="flex-grow px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-violet-200 dark:border-slate-700 font-mono font-bold text-sm text-slate-900 dark:text-white">
                     <button type="button" id="copyPassBtn" class="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer shrink-0">نسخ</button>
@@ -865,23 +902,19 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 7: تحويل الصور إلى PDF ==================== -->
     <div id="img2pdfModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[92vh] overflow-y-auto">
             <button onclick="closeModal('img2pdfModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">7. تحويل الصور إلى PDF</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <label class="block p-5 rounded-2xl border-2 border-dashed border-rose-300 dark:border-slate-600 bg-rose-50/40 dark:bg-slate-800/50 text-center cursor-pointer">
                     <span class="block text-sm font-extrabold text-rose-700 dark:text-rose-300 mb-1">اختر صورة أو أكثر لدمجها في PDF</span>
                     <span id="pdfFilesCountText" class="text-xs text-slate-500 dark:text-slate-400">لم يتم اختيار صور بعد</span>
                     <input type="file" id="pdfImagesInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
                 </label>
-
                 <button type="button" id="convertToPdfBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-extrabold shadow-lg cursor-pointer">
                     📄 إنشاء وتنزيل ملف PDF
                 </button>
@@ -889,34 +922,90 @@
         </div>
     </div>
 
-    <!-- ==================== نافذة الخدمة 8: حاسبة العمر الدقيقة ==================== -->
     <div id="ageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative">
             <button onclick="closeModal('ageModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
-            
             <div class="flex items-center justify-between mb-4 pl-10">
                 <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">8. حاسبة العمر والعد التنازلي</h3>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
             </div>
-
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ الميلاد</label>
                     <input type="date" id="birthDateInput" class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-lime-300 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white">
                 </div>
-
                 <button type="button" id="calculateAgeBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-500 hover:to-emerald-500 text-white font-extrabold shadow-lg cursor-pointer">
                     احسب العمر الآن
                 </button>
-
                 <div id="ageResultBox" class="hidden p-4 rounded-2xl bg-emerald-50/90 dark:bg-slate-800/90 border border-emerald-200 dark:border-slate-700 space-y-2 text-sm font-bold text-slate-900 dark:text-white"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('notesModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
+            <div class="flex items-center justify-between mb-4 pl-10">
+                <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">9. مفكرة الملاحظات السريعة</h3>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
+            </div>
+            <div class="space-y-3">
+                <textarea id="quickNoteInput" rows="3" placeholder="اكتب ملاحظتك هنا..." class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"></textarea>
+                <button type="button" id="saveQuickNoteBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold shadow cursor-pointer">
+                    حفظ الملاحظة
+                </button>
+                <div id="quickNotesList" class="space-y-2 pt-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="percentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-lg rounded-3xl p-6 sm:p-8 animate-pop-in relative">
+            <button onclick="closeModal('percentModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
+            <div class="flex items-center justify-between mb-4 pl-10">
+                <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">10. حاسبة النسبة والخصومات</h3>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold mb-1">المبلغ / القيمة الأساسية</label>
+                    <input type="number" id="pctAmountInput" placeholder="مثال: 500" class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-slate-700 text-sm font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">النسبة المئوية (%)</label>
+                    <input type="number" id="pctRateInput" placeholder="مثال: 20" class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-slate-700 text-sm font-bold">
+                </div>
+                <button type="button" id="calcPercentBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-500 to-cyan-600 text-white font-extrabold shadow cursor-pointer">
+                    احسب النسبة والخصم
+                </button>
+                <div id="pctResultBox" class="hidden p-4 rounded-2xl bg-teal-50 dark:bg-slate-800 border border-teal-200 dark:border-slate-700 text-sm font-bold space-y-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="timerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 animate-pop-in relative text-center">
+            <button onclick="closeModal('timerModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
+            <div class="flex items-center justify-between mb-4 pl-10">
+                <h3 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">11. مؤقت التركيز</h3>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">5 كوين</span>
+            </div>
+            <div class="mb-4">
+                <label class="block text-xs font-bold mb-1">المدة بالدقائق</label>
+                <input type="number" id="timerMinutesInput" min="1" max="180" value="25" class="w-28 mx-auto px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-center font-black">
+            </div>
+            <div id="timerDisplayText" class="text-5xl font-black text-blue-600 dark:text-blue-400 my-5 font-mono">25:00</div>
+            <div class="flex justify-center gap-2">
+                <button type="button" id="startTimerBtn" class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer">بدء</button>
+                <button type="button" id="pauseTimerBtn" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">إيقاف</button>
+                <button type="button" id="resetTimerBtn" class="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm cursor-pointer">إعادة ضبط</button>
             </div>
         </div>
     </div>
 
     <!-- ==================== لوحة تحكم المطور الشاملة + نافذة الدردشات ==================== -->
     <div id="devModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-md p-3 sm:p-6">
-        <div class="glass-card w-full max-w-5xl rounded-3xl p-5 sm:p-8 animate-pop-in relative max-h-[92vh] flex flex-col">
+        <div class="glass-card w-full max-w-6xl rounded-3xl p-5 sm:p-8 animate-pop-in relative max-h-[92vh] flex flex-col">
             <button onclick="closeModal('devModal')" class="absolute top-5 left-5 w-10 h-10 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
             
             <div class="mb-4 pl-12 flex flex-wrap items-center justify-between gap-2">
@@ -924,15 +1013,21 @@
                     <span class="px-3 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-600 dark:text-amber-400">Super Admin Access</span>
                     <h3 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">لوحة تحكم المطور الشاملة</h3>
                 </div>
-                <button type="button" onclick="openDevChatsWindow()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer flex items-center gap-2">
-                    <span>💬</span>
-                    <span>نافذة الدردشات (<span id="devChatsBadgeCount">0</span>)</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openCenterBroadcastModal()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer flex items-center gap-2">
+                        <span>📢</span>
+                        <span>رسالة في نص الشاشة</span>
+                    </button>
+                    <button type="button" onclick="openDevChatsWindow()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer flex items-center gap-2">
+                        <span>💬</span>
+                        <span>نافذة الدردشات (<span id="devChatsBadgeCount">0</span>)</span>
+                    </button>
+                </div>
             </div>
 
             <div class="flex flex-wrap gap-2 mb-5 border-b border-slate-200 dark:border-slate-700 pb-3">
                 <button type="button" onclick="switchDevTab('users')" id="devTabUsersBtn" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 text-white shadow transition-all cursor-pointer">
-                    👥 المستخدمون والكوينز (<span id="devUsersCount">0</span>)
+                    👥 المستخدمون والكوينز والحظر (<span id="devUsersCount">0</span>)
                 </button>
                 <button type="button" onclick="switchDevTab('feedbacks')" id="devTabFeedbacksBtn" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer">
                     💬 التعليقات السرية (<span id="devFeedbacksCount">0</span>)
@@ -952,10 +1047,11 @@
                                     <th class="p-3">البريد الإلكتروني</th>
                                     <th class="p-3 text-center">الرصيد الحالي</th>
                                     <th class="p-3 text-center">التحكم في الكوينز</th>
+                                    <th class="p-3 text-center">إجراءات الإدارة</th>
                                 </tr>
                             </thead>
                             <tbody id="devUsersTableBody" class="divide-y divide-slate-200 dark:divide-slate-700 bg-white/60 dark:bg-slate-900/50">
-                                <tr><td colspan="4" class="p-4 text-center text-slate-500">جاري التحميل...</td></tr>
+                                <tr><td colspan="5" class="p-4 text-center text-slate-500">جاري التحميل...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -967,7 +1063,26 @@
         </div>
     </div>
 
-    <!-- نافذة الدردشات الخاصة بالمطور (عرض قائمة الدردشات وفتح أي دردشة) -->
+    <!-- ==================== نافذة إرسال رسالة في نص الشاشة ==================== -->
+    <div id="adminCenterMessageComposerModal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/75 backdrop-blur-md p-4">
+        <div class="glass-card w-full max-w-md rounded-3xl p-6 animate-pop-in relative">
+            <button onclick="closeModal('adminCenterMessageComposerModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white mb-1 pl-10">📢 إرسال رسالة في نص الشاشة</h3>
+            <p id="composerTargetLabel" class="text-xs font-bold text-sky-600 dark:text-sky-400 mb-4">الهدف: جميع المستخدمين</p>
+
+            <form id="centerMessageComposerForm" class="space-y-4">
+                <input type="hidden" id="composerTargetUid" value="">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نص الرسالة</label>
+                    <textarea id="composerMessageText" rows="4" required placeholder="اكتب الرسالة التي ستظهر في منتصف شاشة المستخدم..." class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-extrabold shadow-lg cursor-pointer">
+                    إرسال الرسالة الآن
+                </button>
+            </form>
+        </div>
+    </div>
+
     <div id="devChatsListModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/75 backdrop-blur-md p-4">
         <div class="glass-card w-full max-w-xl rounded-3xl p-6 animate-pop-in relative max-h-[88vh] flex flex-col">
             <button onclick="closeModal('devChatsListModal')" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -979,7 +1094,6 @@
         </div>
     </div>
 
-    <!-- نافذة محادثة فردية مفتوحة للمطور مع مستخدم محدد -->
     <div id="devSingleChatModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/80 backdrop-blur-md p-4">
         <div class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 animate-pop-in relative flex flex-col max-h-[88vh]">
             <button onclick="closeModal('devSingleChatModal')" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">✕</button>
@@ -1059,8 +1173,8 @@
         let activeDevChatId = null;
         let allSupportChatsData = {};
         let visitedYt = false;
+        let activeCenterMessageKey = '';
 
-        // ==================== نظام الإشعارات ====================
         window.showToast = function(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
@@ -1082,7 +1196,159 @@
             }, 3400);
         };
 
-        // ==================== المظهر وتغيير لون الخلفية ====================
+        window.showHomePage = function() {
+            document.getElementById('homePageMain').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // ==================== الحظر ورسائل منتصف الشاشة ====================
+        function applyBlockState(isBlocked, reason = '') {
+            const screen = document.getElementById('userBlockedScreen');
+            const reasonEl = document.getElementById('blockedReasonText');
+            if (isBlocked) {
+                if (reason && reason.trim()) {
+                    reasonEl.textContent = `السبب: ${reason.trim()}`;
+                    reasonEl.classList.remove('hidden');
+                } else {
+                    reasonEl.textContent = '';
+                    reasonEl.classList.add('hidden');
+                }
+                screen.classList.remove('hidden');
+                screen.classList.add('flex');
+            } else {
+                screen.classList.add('hidden');
+                screen.classList.remove('flex');
+            }
+        }
+
+        document.getElementById('blockedLogoutBtn').addEventListener('click', async () => {
+            await signOut(auth);
+            applyBlockState(false);
+        });
+
+        function showCenterAdminMessage(msgObj, keyId) {
+            if (!msgObj || !msgObj.text) return;
+            const seenKey = localStorage.getItem('syf_seen_center_msg');
+            if (keyId && seenKey === keyId) return;
+            activeCenterMessageKey = keyId || String(Date.now());
+            document.getElementById('centerAdminMessageBody').textContent = msgObj.text;
+            document.getElementById('centerAdminMessageTime').textContent = msgObj.time || '';
+            const modal = document.getElementById('centerAdminMessageModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        window.dismissCenterAdminMessage = function() {
+            if (activeCenterMessageKey) {
+                localStorage.setItem('syf_seen_center_msg', activeCenterMessageKey);
+            }
+            const modal = document.getElementById('centerAdminMessageModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        let broadcastUnsub = null;
+        let directCenterMsgUnsub = null;
+
+        function initCenterMessageListeners(uid) {
+            if (broadcastUnsub) { broadcastUnsub(); broadcastUnsub = null; }
+            if (directCenterMsgUnsub) { directCenterMsgUnsub(); directCenterMsgUnsub = null; }
+
+            broadcastUnsub = onValue(ref(db, 'center_messages/broadcast'), (snap) => {
+                const val = snap.val();
+                if (val && val.text) {
+                    showCenterAdminMessage(val, `broadcast_${val.sentAt || val.text}`);
+                }
+            });
+
+            if (uid) {
+                directCenterMsgUnsub = onValue(ref(db, `center_messages/users/${uid}`), (snap) => {
+                    const val = snap.val();
+                    if (val && val.text) {
+                        showCenterAdminMessage(val, `user_${uid}_${val.sentAt || val.text}`);
+                    }
+                });
+            }
+        }
+
+        initCenterMessageListeners(null);
+
+        window.openCenterBroadcastModal = function(targetUid = '', targetName = 'جميع المستخدمين') {
+            document.getElementById('composerTargetUid').value = targetUid;
+            document.getElementById('composerTargetLabel').textContent = targetUid
+                ? `الهدف: ${targetName}`
+                : 'الهدف: جميع المستخدمين';
+            document.getElementById('composerMessageText').value = '';
+            openModal('adminCenterMessageComposerModal');
+        };
+
+        document.getElementById('centerMessageComposerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const targetUid = document.getElementById('composerTargetUid').value.trim();
+            const text = document.getElementById('composerMessageText').value.trim();
+            if (!text) return;
+
+            const payload = {
+                text,
+                sentAt: Date.now(),
+                time: new Date().toLocaleString('ar-EG')
+            };
+
+            try {
+                if (targetUid) {
+                    await set(ref(db, `center_messages/users/${targetUid}`), payload);
+                    showToast('تم إرسال الرسالة إلى منتصف شاشة المستخدم!', 'success');
+                } else {
+                    await set(ref(db, 'center_messages/broadcast'), payload);
+                    showToast('تم إرسال الرسالة في نص الشاشة للجميع!', 'success');
+                }
+                closeModal('adminCenterMessageComposerModal');
+            } catch {
+                showToast('تعذر إرسال الرسالة.', 'error');
+            }
+        });
+
+        window.devToggleBlockUser = async function(uid, userName, currentlyBlocked) {
+            const nextBlocked = !currentlyBlocked;
+            let reason = '';
+            if (nextBlocked) {
+                reason = (window.prompt(`سبب الحظر لـ ${userName} (اختياري):`, '') || '').trim();
+            }
+            try {
+                await update(ref(db, `users/${uid}`), {
+                    blocked: nextBlocked,
+                    blockReason: nextBlocked ? reason : ''
+                });
+                showToast(nextBlocked ? `تم حظر ${userName} (سيظهر له "بلوك" في نص الشاشة).` : `تم فك الحظر عن ${userName}.`, nextBlocked ? 'warning' : 'success');
+            } catch {
+                showToast('تعذر تحديث حالة الحظر.', 'error');
+            }
+        };
+
+        // ==================== المهام العشوائية ====================
+        const RANDOM_TASKS = [
+            "صلِّ ركعتين أو اذكر الله واستغفر 50 مرة 🕌",
+            "ذاكر درساً لمدة 25 دقيقة بدون هاتف 📚",
+            "العب جولة سريعة أو جيم خفيف للترفيه 🎮",
+            "اقرأ 10 صفحات من كتاب أو مقال مفيد 📖",
+            "رتّب مكتبك أو غرفتك لمدة 10 دقائق 🧹",
+            "اشرب كوب ماء أو قهوتك المفضلة واسترخِ ☕",
+            "تدرّب على مهارة برمجية أو تصميمية لمدة 20 دقيقة 💻",
+            "قم ببعض تمارين الإطالة أو الكاراتيه الخفيفة 🥋",
+            "اكتب 3 أهداف تريد إنجازها اليوم في ورقة أو ملاحظة ✍️",
+            "راجع ملخصات المواد الدراسية واختبر نفسك فيها 🧠",
+            "تحدث مع صديق أو أحد أفراد الأسرة 💬",
+            "استمع لحلقة بودكاست أو تلاوة قرآنية هادئة 🎧",
+            "نظّف ملفات جهازك واحذف غير الضروري 🗂️",
+            "خُذ راحة للعينين بعيداً عن الشاشات لـ 5 دقائق 👀"
+        ];
+
+        document.getElementById('pickRandomTaskBtn').addEventListener('click', () => {
+            const idx = Math.floor(Math.random() * RANDOM_TASKS.length);
+            document.getElementById('randomTaskText').textContent = RANDOM_TASKS[idx];
+            document.getElementById('randomTaskResultBox').classList.remove('hidden');
+        });
+
         const themeToggleBtn = document.getElementById('themeToggleBtn');
         const themeIcon = document.getElementById('themeIcon');
         const themeLabel = document.getElementById('themeLabel');
@@ -1173,7 +1439,6 @@
             applyTheme(isDark ? 'light' : 'dark');
         });
 
-        // ==================== النوافذ المنبثقة ====================
         window.openModal = function(modalId) {
             const modal = document.getElementById(modalId);
             if (modal) {
@@ -1191,6 +1456,7 @@
         };
 
         document.querySelectorAll('.fixed.inset-0').forEach(overlay => {
+            if (overlay.id === 'userBlockedScreen' || overlay.id === 'centerAdminMessageModal') return;
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) {
                     overlay.classList.add('hidden');
@@ -1199,7 +1465,6 @@
             });
         });
 
-        // ==================== نظام الكوينز الموحد (100 كوين لجميع الخدمات) ====================
         function getGuestCoins() {
             const saved = localStorage.getItem('syf_guest_coins');
             if (saved === null) {
@@ -1261,7 +1526,6 @@
             }
         }
 
-        // زر "احصل على كوينز" في الشريط العلوي
         document.getElementById('getCoinsBtn').addEventListener('click', () => {
             visitedYt = false;
             openModal('coinsModal');
@@ -1271,7 +1535,6 @@
             visitedYt = true;
         };
 
-        // كل مرة يدخل فيها المستخدم لقناة اليوتيوب يحصل على 20 كوين
         document.getElementById('claimYtCoinsBtn').addEventListener('click', async () => {
             if (!visitedYt) {
                 showToast('يرجى الضغط أولاً على زر الدخول إلى قناة @YYT_1 ثم العودة للتأكيد.', 'warning');
@@ -1293,8 +1556,12 @@
                 compress: 'compressModal',
                 password: 'passwordModal',
                 img2pdf: 'img2pdfModal',
-                age: 'ageModal'
+                age: 'ageModal',
+                notes: 'notesModal',
+                percent: 'percentModal',
+                timer: 'timerModal'
             };
+            if (service === 'notes') renderQuickNotes();
             if (map[service]) openModal(map[service]);
         };
 
@@ -1355,7 +1622,9 @@
                         fullName: fullName,
                         email: email.toLowerCase(),
                         createdAt: new Date().toISOString(),
-                        coins: 100
+                        coins: 100,
+                        blocked: false,
+                        blockReason: ''
                     };
 
                     localStorage.setItem(`syf_user_cache_${userCred.user.uid}`, JSON.stringify(initialProfile));
@@ -1364,12 +1633,7 @@
                     showToast(`أهلاً بك يا ${fullName}! تم منحك 100 كوين لجميع الخدمات.`, 'success');
                     closeModal('authModal');
                 } else {
-                    const cred = await signInWithEmailAndPassword(auth, email, password);
-                    const snap = await get(ref(db, `users/${cred.user.uid}`));
-                    if (snap.exists()) {
-                        const dbData = snap.val();
-                        localStorage.setItem(`syf_user_cache_${cred.user.uid}`, JSON.stringify(dbData));
-                    }
+                    await signInWithEmailAndPassword(auth, email, password);
                     showToast('تم تسجيل الدخول ومزامنة بياناتك بنجاح!', 'success');
                     closeModal('authModal');
                 }
@@ -1410,6 +1674,8 @@
                 const emailLower = (user.email || '').toLowerCase();
                 const isAdmin = ADMIN_EMAILS.includes(emailLower);
 
+                initCenterMessageListeners(user.uid);
+
                 if (isAdmin) {
                     devPanelBtn.classList.remove('hidden');
                     devPanelBtn.classList.add('flex');
@@ -1424,6 +1690,9 @@
                     try {
                         currentUserData = JSON.parse(cachedRaw);
                         applyUserUI(user, currentUserData);
+                        if (!isAdmin && currentUserData.blocked) {
+                            applyBlockState(true, currentUserData.blockReason || '');
+                        }
                     } catch {}
                 }
 
@@ -1438,12 +1707,17 @@
                         };
                         localStorage.setItem(`syf_user_cache_${user.uid}`, JSON.stringify(currentUserData));
                         applyUserUI(user, currentUserData);
+                        if (!isAdmin) {
+                            applyBlockState(Boolean(currentUserData.blocked), currentUserData.blockReason || '');
+                        }
                     } else {
                         const fallbackProfile = {
                             uid: user.uid,
                             fullName: user.displayName || (isAdmin ? 'مطور منصة SYF' : user.email.split('@')[0]),
                             email: emailLower,
-                            coins: 100
+                            coins: 100,
+                            blocked: false,
+                            blockReason: ''
                         };
                         currentUserData = fallbackProfile;
                         localStorage.setItem(`syf_user_cache_${user.uid}`, JSON.stringify(fallbackProfile));
@@ -1468,6 +1742,8 @@
                 updateNameForm.classList.remove('hidden');
             } else {
                 currentUserData = null;
+                applyBlockState(false);
+                initCenterMessageListeners(null);
                 authNavText.textContent = 'تسجيل الدخول';
                 authFormsWrapper.classList.remove('hidden');
                 userProfileWrapper.classList.add('hidden');
@@ -1491,7 +1767,6 @@
             renderCoinCounter();
         }
 
-        // ==================== تحديث الاسم في الإعدادات ====================
         document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
 
         document.getElementById('updateNameForm').addEventListener('submit', async (e) => {
@@ -1511,7 +1786,7 @@
             }
         });
 
-        // ==================== الخدمة 1: إنشاء QR Code ====================
+        // ==================== الأدوات ====================
         const qrFileUpload = document.getElementById('qrFileUpload');
         const qrUploadStatus = document.getElementById('qrUploadStatus');
         const qrCodeUrlInput = document.getElementById('qrCodeUrl');
@@ -1572,7 +1847,6 @@
             }
         });
 
-        // ==================== الخدمة 2: تغيير أبعاد الصور (قبل وبعد) ====================
         const resizeImageInput = document.getElementById('resizeImageInput');
         const resizeBeforeImg = document.getElementById('resizeBeforeImg');
         const resizeAfterImg = document.getElementById('resizeAfterImg');
@@ -1653,7 +1927,6 @@
             showToast('تم تنزيل الصورة وخصم 5 كوين.', 'success');
         });
 
-        // ==================== الخدمة 3: تحسين دقة الصورة (قبل وبعد) ====================
         const enhanceImageInput = document.getElementById('enhanceImageInput');
         const enhanceCanvas = document.getElementById('enhanceCanvas');
         const enhanceBeforeImg = document.getElementById('enhanceBeforeImg');
@@ -1730,7 +2003,6 @@
             document.body.removeChild(link);
         });
 
-        // ==================== الخدمة 4: الترجمة الفورية ====================
         document.getElementById('executeTranslateBtn').addEventListener('click', async () => {
             const text = document.getElementById('translateSourceText').value.trim();
             const langPair = document.getElementById('translateDirection').value;
@@ -1766,7 +2038,6 @@
             showToast('تم نسخ الترجمة!', 'success');
         });
 
-        // ==================== الخدمة 5: ضغط حجم الصور (قبل وبعد) ====================
         const compressImageInput = document.getElementById('compressImageInput');
         const compressQualityRange = document.getElementById('compressQualityRange');
         let compressedBlobUrl = '';
@@ -1830,7 +2101,6 @@
             showToast('تم تنزيل الصورة المضغوطة!', 'success');
         });
 
-        // ==================== الخدمة 6: مولّد كلمات مرور قوية ====================
         const passLengthRange = document.getElementById('passLengthRange');
         passLengthRange.addEventListener('input', () => {
             document.getElementById('passLengthVal').textContent = passLengthRange.value;
@@ -1863,7 +2133,6 @@
             showToast('تم نسخ كلمة المرور!', 'success');
         });
 
-        // ==================== الخدمة 7: تحويل الصور إلى PDF ====================
         document.getElementById('pdfImagesInput').addEventListener('change', (e) => {
             selectedPdfFiles = Array.from(e.target.files || []);
             document.getElementById('pdfFilesCountText').textContent = selectedPdfFiles.length
@@ -1992,7 +2261,6 @@
             showToast('تم إنشاء وتنزيل ملف PDF بنجاح!', 'success');
         });
 
-        // ==================== الخدمة 8: حاسبة العمر الدقيقة ====================
         document.getElementById('calculateAgeBtn').addEventListener('click', async () => {
             const val = document.getElementById('birthDateInput').value;
             if (!val) {
@@ -2038,7 +2306,125 @@
             showToast('تم حساب العمر بدقة!', 'success');
         });
 
-        // ==================== التقييم بالنجوم والتعليقات السرية ====================
+        function getQuickNotes() {
+            try { return JSON.parse(localStorage.getItem('syf_quick_notes')) || []; } catch { return []; }
+        }
+
+        function renderQuickNotes() {
+            const list = document.getElementById('quickNotesList');
+            const notes = getQuickNotes();
+            if (!notes.length) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center">لا توجد ملاحظات محفوظة بعد.</p>';
+                return;
+            }
+            list.innerHTML = notes.map((n, idx) => `
+                <div class="p-3 rounded-2xl bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 flex items-start justify-between gap-2 text-xs font-bold">
+                    <div>
+                        <p class="text-slate-900 dark:text-white">${n.text}</p>
+                        <span class="text-[10px] text-slate-400">${n.time}</span>
+                    </div>
+                    <button type="button" onclick="deleteQuickNote(${idx})" class="text-rose-500 hover:underline cursor-pointer shrink-0">حذف</button>
+                </div>
+            `).join('');
+        }
+
+        window.deleteQuickNote = function(idx) {
+            const notes = getQuickNotes();
+            notes.splice(idx, 1);
+            localStorage.setItem('syf_quick_notes', JSON.stringify(notes));
+            renderQuickNotes();
+        };
+
+        document.getElementById('saveQuickNoteBtn').addEventListener('click', async () => {
+            const input = document.getElementById('quickNoteInput');
+            const text = input.value.trim();
+            if (!text) return;
+            const paid = await spendCoins(SERVICE_COST);
+            if (!paid) return;
+
+            const notes = getQuickNotes();
+            notes.unshift({ text, time: new Date().toLocaleString('ar-EG') });
+            localStorage.setItem('syf_quick_notes', JSON.stringify(notes));
+            input.value = '';
+            renderQuickNotes();
+            showToast('تم حفظ الملاحظة!', 'success');
+        });
+
+        document.getElementById('calcPercentBtn').addEventListener('click', async () => {
+            const amount = parseFloat(document.getElementById('pctAmountInput').value);
+            const rate = parseFloat(document.getElementById('pctRateInput').value);
+            if (isNaN(amount) || isNaN(rate)) {
+                showToast('أدخل القيمة والنسبة بشكل صحيح.', 'warning');
+                return;
+            }
+            const paid = await spendCoins(SERVICE_COST);
+            if (!paid) return;
+
+            const pctValue = (amount * rate) / 100;
+            const afterDiscount = amount - pctValue;
+            const afterIncrease = amount + pctValue;
+
+            const box = document.getElementById('pctResultBox');
+            box.innerHTML = `
+                <p>قيمة النسبة (${rate}%): <span class="text-teal-600 dark:text-teal-400 font-black">${pctValue.toFixed(2)}</span></p>
+                <p>السعر بعد الخصم: <span class="text-emerald-600 dark:text-emerald-400 font-black">${afterDiscount.toFixed(2)}</span></p>
+                <p>القيمة بعد الإضافة: <span class="text-sky-600 dark:text-sky-400 font-black">${afterIncrease.toFixed(2)}</span></p>
+            `;
+            box.classList.remove('hidden');
+            showToast('تم الحساب بنجاح!', 'success');
+        });
+
+        let timerInterval = null;
+        let remainingSeconds = 25 * 60;
+        let timerPaidThisRun = false;
+
+        function renderTimerDisplay() {
+            const m = Math.floor(remainingSeconds / 60);
+            const s = remainingSeconds % 60;
+            document.getElementById('timerDisplayText').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        document.getElementById('timerMinutesInput').addEventListener('change', (e) => {
+            if (timerInterval) return;
+            const mins = Math.max(1, parseInt(e.target.value, 10) || 25);
+            remainingSeconds = mins * 60;
+            timerPaidThisRun = false;
+            renderTimerDisplay();
+        });
+
+        document.getElementById('startTimerBtn').addEventListener('click', async () => {
+            if (timerInterval) return;
+            if (!timerPaidThisRun) {
+                const paid = await spendCoins(SERVICE_COST);
+                if (!paid) return;
+                timerPaidThisRun = true;
+            }
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    renderTimerDisplay();
+                } else {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    showToast('⏰ انتهى وقت المؤقت!', 'success');
+                }
+            }, 1000);
+        });
+
+        document.getElementById('pauseTimerBtn').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        });
+
+        document.getElementById('resetTimerBtn').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            const mins = Math.max(1, parseInt(document.getElementById('timerMinutesInput').value, 10) || 25);
+            remainingSeconds = mins * 60;
+            timerPaidThisRun = false;
+            renderTimerDisplay();
+        });
+
         const starButtons = document.querySelectorAll('.star-btn');
 
         function highlightStars(count) {
@@ -2093,7 +2479,6 @@
             showToast('تم إرسال رسالتك بسرية تامة إلى المطور!', 'success');
         });
 
-        // ==================== نظام الدردشة مع المطور (مستخدم + لوحة المطور) ====================
         function getGuestChatId() {
             let gid = localStorage.getItem('syf_guest_chat_id');
             if (!gid) {
@@ -2132,9 +2517,7 @@
             });
         }
 
-        document.getElementById('supportFloatBtn').addEventListener('click', () => {
-            openModal('supportChatModal');
-        });
+        document.getElementById('supportFloatBtn').addEventListener('click', () => openModal('supportChatModal'));
 
         document.getElementById('userSupportForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -2163,7 +2546,6 @@
             input.value = '';
         });
 
-        // ==================== لوحة المطور والتحكم في كوينز أي مستخدم + الدردشات ====================
         document.getElementById('devPanelBtn').addEventListener('click', () => openModal('devModal'));
 
         window.devSetUserCoins = async function(uid, userName) {
@@ -2292,7 +2674,7 @@
                 const data = snapshot.val();
                 if (!data) {
                     document.getElementById('devUsersCount').textContent = '0';
-                    tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-500">لا يوجد مستخدمون مسجلون.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">لا يوجد مستخدمون مسجلون.</td></tr>';
                     return;
                 }
                 const list = Object.values(data);
@@ -2300,9 +2682,13 @@
                 tbody.innerHTML = list.map(u => {
                     const currentCoinsVal = typeof u.coins === 'number' ? u.coins : 100;
                     const safeName = (u.fullName || 'مستخدم').replace(/'/g, '');
+                    const isBlocked = Boolean(u.blocked);
                     return `
                         <tr class="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors">
-                            <td class="p-3 font-bold text-slate-900 dark:text-white">${u.fullName || 'بدون اسم'}</td>
+                            <td class="p-3 font-bold text-slate-900 dark:text-white">
+                                ${u.fullName || 'بدون اسم'}
+                                ${isBlocked ? '<span class="mr-2 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300">محظور</span>' : ''}
+                            </td>
                             <td class="p-3 text-slate-600 dark:text-slate-300" dir="ltr">${u.email || '-'}</td>
                             <td class="p-3 text-center font-black text-amber-600 dark:text-amber-400">${currentCoinsVal} كوين</td>
                             <td class="p-3">
@@ -2310,6 +2696,16 @@
                                     <input type="number" id="devCoinInput_${u.uid}" value="${currentCoinsVal}" min="0" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-amber-300 dark:border-slate-600 text-center font-bold text-xs text-slate-900 dark:text-white">
                                     <button type="button" onclick="devSetUserCoins('${u.uid}', '${safeName}')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow cursor-pointer shrink-0">
                                         تعديل
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                                    <button type="button" onclick="devToggleBlockUser('${u.uid}', '${safeName}', ${isBlocked})" class="px-3 py-1.5 rounded-xl ${isBlocked ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'} text-white font-extrabold text-xs shadow cursor-pointer shrink-0">
+                                        ${isBlocked ? 'فك بلوك' : 'بلوك'}
+                                    </button>
+                                    <button type="button" onclick="openCenterBroadcastModal('${u.uid}', '${safeName}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow cursor-pointer shrink-0">
+                                        رسالة
                                     </button>
                                 </div>
                             </td>
