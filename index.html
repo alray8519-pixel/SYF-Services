@@ -1157,12 +1157,12 @@
                         </div>
 
                         <div id="courseMediaFieldGroup" class="space-y-2">
-                            <label id="courseMediaUrlLabel" class="block text-xs font-bold mb-1">رابط الفيديو المباشر (MP4 / WebM)</label>
+                            <label id="courseMediaUrlLabel" class="block text-xs font-bold mb-1">رابط YouTube (عام أو غير مدرج) أو رابط فيديو مباشر (MP4 / WebM)</label>
                             <div class="flex flex-col sm:flex-row gap-2">
                                 <input type="text" id="courseMediaUrlInput" placeholder="https://..." dir="ltr" class="flex-grow px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm">
                                 <label class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer flex items-center justify-center shrink-0">
                                     <span>رفع من الجهاز</span>
-                                    <input type="file" id="courseMediaFileInput" class="hidden">
+                                    <input type="file" id="courseMediaFileInput" accept="video/*,application/pdf,application/zip,image/*" class="hidden">
                                 </label>
                             </div>
                             <p id="courseUploadStatusText" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
@@ -1376,6 +1376,36 @@
             }[m]));
         }
 
+        // يحوّل روابط YouTube (بما فيها الفيديوهات غير المدرجة) إلى رابط تضمين صالح.
+        function getYouTubeEmbedUrl(rawUrl) {
+            try {
+                const url = new URL(String(rawUrl || '').trim());
+                const host = url.hostname.toLowerCase().replace(/^www\\./, '');
+                let videoId = '';
+
+                if (host === 'youtu.be') {
+                    videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+                } else if (host === 'youtube.com' || host === 'm.youtube.com' ||
+                           host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+                    if (url.pathname === '/watch') {
+                        videoId = url.searchParams.get('v') || '';
+                    } else {
+                        const parts = url.pathname.split('/').filter(Boolean);
+                        if (['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
+                            videoId = parts[1] || '';
+                        }
+                    }
+                }
+
+                if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return '';
+                return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`;
+            } catch {
+                return '';
+            }
+        }
+
+        const coursePurchasesInProgress = new Set();
+
         window.openCourseContent = function(courseId) {
             const course = allCoursesList.find(c => c.id === courseId);
             if (!course) return;
@@ -1394,23 +1424,52 @@
             titleEl.textContent = course.title;
 
             if (course.type === 'video') {
-                contentEl.innerHTML = `
-                    <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-700" oncontextmenu="return false;">
-                        <video
-                            src="${escapeHtml(course.mediaUrl)}"
-                            controls
-                            controlsList="nodownload noplaybackrate"
-                            disablePictureInPicture
-                            class="w-full max-h-[420px] mx-auto block"
-                        ></video>
-                        <div class="video-watermark-badge absolute px-3.5 py-1.5 rounded-xl bg-slate-950/55 text-white/80 text-xs sm:text-sm font-black border border-white/20 backdrop-blur-[1px]">
-                            🔒 ${watermarkName} — SYF
+                const youtubeEmbedUrl = getYouTubeEmbedUrl(course.mediaUrl);
+                if (youtubeEmbedUrl) {
+                    contentEl.innerHTML = `
+                        <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-700" oncontextmenu="return false;">
+                            <div class="w-full aspect-video">
+                                <iframe
+                                    src="${escapeHtml(youtubeEmbedUrl)}"
+                                    title="${escapeHtml(course.title)}"
+                                    class="w-full h-full border-0"
+                                    loading="lazy"
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                    allowfullscreen
+                                ></iframe>
+                            </div>
+                            <div class="video-watermark-badge absolute px-3.5 py-1.5 rounded-xl bg-slate-950/55 text-white/80 text-xs sm:text-sm font-black border border-white/20 backdrop-blur-[1px]">
+                                🔒 ${watermarkName} — SYF
+                            </div>
                         </div>
-                    </div>
-                    <p class="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-2">
-                        ⚠️ مشاهدة فقط — تنزيل الفيديو معطّل والعلامة المائية باسم (${watermarkName}) مفعّلة.
-                    </p>
-                `;
+                        <p class="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-2">
+                            ⚠️ فيديو YouTube — الفيديوهات غير المدرجة تعمل إذا كان التضمين مسموحاً من إعدادات الفيديو.
+                        </p>
+                    `;
+                } else {
+                    contentEl.innerHTML = `
+                        <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-700" oncontextmenu="return false;">
+                            <video
+                                src="${escapeHtml(course.mediaUrl)}"
+                                controls
+                                controlsList="nodownload noplaybackrate"
+                                disablePictureInPicture
+                                playsinline
+                                class="w-full max-h-[420px] mx-auto block"
+                            ></video>
+                            <div class="video-watermark-badge absolute px-3.5 py-1.5 rounded-xl bg-slate-950/55 text-white/80 text-xs sm:text-sm font-black border border-white/20 backdrop-blur-[1px]">
+                                🔒 ${watermarkName} — SYF
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-2">
+                            ⚠️ مشاهدة فقط — تنزيل الفيديو معطّل في واجهة المشغل والعلامة المائية باسم (${watermarkName}) مفعّلة.
+                        </p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            إذا لم يعمل الفيديو، تأكد أن الرابط مباشر لملف MP4 أو WebM وليس صفحة مشاهدة.
+                        </p>
+                    `;
+                }
             } else if (course.type === 'file') {
                 contentEl.innerHTML = `
                     <div class="p-5 rounded-2xl bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
@@ -1437,18 +1496,48 @@
 
         window.buyCourseItem = async function(courseId) {
             const course = allCoursesList.find(c => c.id === courseId);
-            if (!course) return;
-            const price = Math.max(0, parseInt(course.price, 10) || 0);
+            if (!course || coursePurchasesInProgress.has(courseId)) return;
 
-            if (price > 0) {
-                const paid = await spendCoins(price);
-                if (!paid) return;
+            const purchasedMap = getPurchasedCourseIds();
+            const isAdmin = currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase());
+            if (purchasedMap[courseId] || isAdmin || Math.max(0, parseInt(course.price, 10) || 0) === 0) {
+                openCourseContent(courseId);
+                return;
             }
 
-            await markCoursePurchased(courseId);
-            renderCoursesGrid();
-            openCourseContent(courseId);
-            showToast(`🎉 تم فتح كورس "${course.title}" بنجاح!`, 'success');
+            const price = Math.max(0, parseInt(course.price, 10) || 0);
+            coursePurchasesInProgress.add(courseId);
+            const button = document.querySelector(`button[onclick="buyCourseItem('${courseId}')"]`);
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'جاري إتمام الشراء...';
+            }
+
+            let coinsWereDeducted = false;
+            try {
+                if (price > 0) {
+                    const paid = await spendCoins(price);
+                    if (!paid) return;
+                    coinsWereDeducted = true;
+                }
+
+                await markCoursePurchased(courseId);
+                renderCoursesGrid();
+                openCourseContent(courseId);
+                showToast(`🎉 تم شراء كورس "${course.title}" وفتحه بنجاح!`, 'success');
+            } catch (error) {
+                // إذا فشل حفظ ملكية الكورس بعد الخصم، أعد الرصيد للمستخدم.
+                if (coinsWereDeducted) {
+                    try { await addCoins(price); } catch (refundError) {
+                        console.error('Course purchase refund failed:', refundError);
+                    }
+                }
+                console.error('Course purchase failed:', error);
+                showToast('لم تكتمل عملية الشراء. لم يتم تأكيد امتلاكك للكورس؛ حاول مرة أخرى.', 'error');
+            } finally {
+                coursePurchasesInProgress.delete(courseId);
+                renderCoursesGrid();
+            }
         };
 
         function renderCoursesGrid() {
@@ -1514,7 +1603,7 @@
                 mediaGroup.classList.remove('hidden');
                 textGroup.classList.add('hidden');
                 urlLabel.textContent = type === 'video'
-                    ? 'رابط الفيديو المباشر (MP4 / WebM) أو ارفع فيديو من جهازك'
+                    ? 'رابط YouTube (عام أو غير مدرج) أو رابط MP4 / WebM مباشر أو ارفع فيديو من جهازك'
                     : 'رابط الملف المباشر أو ارفع ملفاً من جهازك';
             }
         };
